@@ -539,3 +539,50 @@ def choose_clipboard(env: Mapping[str, str], exists: Callable[[str], bool] = os.
     if x is not None:
         return x
     return Osc52Clipboard(write)
+
+
+# ───────────────────────── persisted UI state (SPEC-tui §7) ─────────────────────────
+
+
+def _default_sort() -> dict[str, str]:
+    return {"all": "name", "recent": "installed", "diff": "source"}
+
+
+@dataclass
+class UiState:
+    sort: dict[str, str] = field(default_factory=_default_sort)
+    sidebar: bool = True
+    recent_window: str = "7d"
+
+
+def state_path(env: Mapping[str, str]) -> Path:
+    base = env.get("XDG_STATE_HOME") or os.path.join(env.get("HOME", os.path.expanduser("~")), ".local", "state")
+    return Path(base) / "pkgs-tui" / "state.toml"
+
+
+def load_state(path: Path) -> UiState:
+    state = UiState()
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError):
+        return state
+    if isinstance(data.get("sidebar"), bool):
+        state.sidebar = data["sidebar"]
+    if data.get("recent_window") in RECENT_WINDOWS:
+        state.recent_window = data["recent_window"]
+    sort = data.get("sort")
+    if isinstance(sort, dict):
+        for view, mode in sort.items():
+            if view in state.sort and mode in SORT_MODES:
+                state.sort[view] = mode
+    return state
+
+
+def save_state(path: Path, state: UiState) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f"sidebar = {'true' if state.sidebar else 'false'}",
+             f'recent_window = "{state.recent_window}"',
+             "",
+             "[sort]"]
+    lines += [f'{view} = "{mode}"' for view, mode in state.sort.items()]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
