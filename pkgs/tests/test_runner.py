@@ -117,5 +117,16 @@ def test_build_adapters_respects_disabled_and_registry():
     assert "snap" not in ids or not [a for a in pkgs.build_adapters(c) if a.id == "snap"][0].enabled
 
 
+def test_build_adapters_adds_declared_and_replaces_builtin():
+    cfg = pkgs.Config(sources={
+        "mise": {"label": "mise", "list": "mise ls --json", "format": "json", "items": ".", "name": "$key", "version": "0.version", "scope": "user"},
+        "snap": {"label": "my snap", "list": "snap list", "format": "lines", "regex": r"^(?P<name>\S+)\s+(?P<version>\S+)", "scope": "system"},
+    })
+    ads = pkgs.build_adapters(pkgs.Context(config=cfg))
+    ids = [a.id for a in ads]
+    assert ids.count("snap") == 1 and isinstance([a for a in ads if a.id == "snap"][0], pkgs.DeclarativeAdapter)
+    assert "mise" in ids and ids[-1] == "loose"
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

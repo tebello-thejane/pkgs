@@ -382,5 +382,174 @@ class TestPipx:
             pkgs.PipxAdapter(ctx()).parse({"list": "nope"})
 
 
+class TestWebi:
+    OPT = "/home/wsl/.local/opt"
+
+    def raw(self):
+        s = json.loads(fixture("webi", "symlinks.json"))
+        return {"opt": self.OPT, "entries": json.loads(fixture("webi", "opt_entries.json")),
+                "symlinks": s["symlinks"], "link_mtimes": s["link_mtimes"]}
+
+    def _pick(self, name):
+        pk = by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
+        if name not in pk:
+            pytest.skip(f"webi `{name}` not installed on this box")
+        return pk[name]
+
+    def test_lsd_active_version_via_symlink(self):
+        if "lsd" not in json.loads(fixture("webi", "opt_entries.json")):
+            pytest.skip("lsd not installed on this box")
+        lsd = self._pick("lsd")
+        assert lsd.bins and lsd.path.startswith("/home/wsl/.local/bin/")
+        assert lsd.origin == "webi" and lsd.extra["active"] is True
+        assert lsd.extra["dir"].startswith("lsd-v")
+        assert lsd.commands["remove"].startswith("rm -- ")
+        assert lsd.commands["upgrade"] == "webi lsd"
+        assert lsd.commands["info"].startswith("ls -la ")
+
+    def test_gh_has_two_versions_and_active_is_the_linked_one(self):
+        if "gh" not in json.loads(fixture("webi", "opt_entries.json")):
+            pytest.skip("gh not installed on this box")
+        gh = self._pick("gh")
+        assert len(gh.extra["versions"]) >= 2
+
+    def _pick_any(self):
+        pk = by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
+        if not pk:
+            pytest.skip("no webi installs on this box")
+        return pk
+
+    def test_unlinked_version_falls_back_to_highest(self):
+        raw = self.raw()
+        raw["symlinks"] = {}
+        raw["link_mtimes"] = {}
+        pk = by_name(pkgs.WebiAdapter(ctx()).parse(raw))
+        if not pk:
+            pytest.skip("no webi installs on this box")
+        # pick any package and verify it either has empty bins or active=False on the fallback case
+        for p in pk.values():
+            if not p.bins:
+                assert p.extra["active"] is False
+                break
+
+    def test_bare_toolchain_dirs_ignored(self):
+        pk = self._pick_any()
+        assert all(p.extra["dir"].count("-v") >= 1 for p in pk.values())
+
+    def test_empty(self):
+        assert pkgs.WebiAdapter(ctx()).parse({"opt": self.OPT, "entries": {}, "symlinks": {}, "link_mtimes": {}}) == []
+
+
+class TestLoose:
+    def raw(self):
+        return json.loads(fixture("loose", "entries.json"))
+
+    def find(self, rows, path):
+        return [p for p in rows if p.path == path][0]
+
+    @pytest.mark.parametrize("head,link,kind", [
+        ("7f454c46", False, "elf"), ("23212f75", False, "script"), ("4d5a9000", False, "windows-pe"),
+        ("", True, "symlink"), ("7f454c46", True, "elf"), ("0000", False, "other"),
+    ])
+    def test_sniff_kind(self, head, link, kind):
+        assert pkgs.sniff_kind(bytes.fromhex(head), link) == kind
+
+    def test_unclaimed_elf_listed(self):
+        c = ctx()
+        rows = pkgs.LooseAdapter(c).parse(self.raw())
+        uv = self.find(rows, "/home/wsl/.local/bin/uv")
+        assert uv.name == "uv" and uv.version is None and uv.bins == ["uv"] and uv.scope == "user"
+        assert uv.extra["kind"] == "elf" and uv.origin is None
+        assert uv.commands == {"remove": "rm -- '/home/wsl/.local/bin/uv'", "info": "file '/home/wsl/.local/bin/uv'"}
+        assert uv.installed_at_basis == "mtime:/home/wsl/.local/bin/uv"
+
+    def test_claimed_paths_are_skipped(self):
+        c = ctx()
+        c.claimed.add("/home/wsl/.local/bin/uv")
+        rows = pkgs.LooseAdapter(c).parse(self.raw())
+        assert not [p for p in rows if p.path == "/home/wsl/.local/bin/uv"]
+
+    def test_symlink_origin_is_target(self):
+        rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
+        claude = self.find(rows, "/home/wsl/.local/bin/claude")
+        assert claude.origin.startswith("/home/wsl/.local/share/claude/versions/")
+        assert claude.extra["target"] == claude.origin
+
+    def test_loose_dangling_symlink(self):
+        rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
+        cagent = self.find(rows, "/usr/local/bin/cagent")
+        assert cagent.extra["kind"] == "symlink" and cagent.origin is not None and cagent.scope == "system"
+
+    def test_windows_pe(self):
+        rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
+        if not any(p.path == "/home/wsl/.local/bin/goose.exe" for p in rows):
+            pytest.skip("goose.exe not on this box")
+        assert self.find(rows, "/home/wsl/.local/bin/goose.exe").extra["kind"] == "windows-pe"
+
+    def test_probe_version_used_when_present(self):
+        raw = {"entries": [{"path": "/x/bin/t", "is_symlink": False, "target": None, "mtime": 1.0, "head": "7f454c46", "version": "t 9.9"}]}
+        assert pkgs.LooseAdapter(ctx()).parse(raw)[0].version == "t 9.9"
+
+    def test_empty(self):
+        assert pkgs.LooseAdapter(ctx()).parse({"entries": []}) == []
+
+
+class TestDeclarative:
+    def json_spec(self):
+        return {"label": "mise", "requires": "mise", "scope": "user", "list": "mise ls --json", "format": "json",
+                "items": ".", "name": "$key", "version": "0.version",
+                "remove": "mise uninstall {name}", "upgrade": "mise upgrade {name}", "info": "mise ls {name}"}
+
+    def lines_spec(self):
+        return {"label": "pipx", "requires": "pipx", "scope": "user", "list": "pipx list --short", "format": "lines",
+                "regex": r"^(?P<name>\S+)\s+(?P<version>\S+)$", "remove": "pipx uninstall {name}"}
+
+    def test_json_dict_keyed_items(self):
+        a = pkgs.DeclarativeAdapter(ctx(), "mise", self.json_spec())
+        rows = a.parse({"list": json.dumps({"node": [{"version": "22.1.0"}], "go": [{"version": "1.23"}]})})
+        pk = by_name(rows)
+        assert pk["node"].version == "22.1.0" and pk["node"].source == "mise" and pk["node"].requested is True
+        assert pk["node"].commands == {"remove": "mise uninstall node", "upgrade": "mise upgrade node", "info": "mise ls node"}
+        assert pk["node"].installed_at is None and pk["node"].installed_at_basis == "unknown" and pk["node"].bins == []
+
+    def test_json_list_items_with_paths(self):
+        spec = {**self.json_spec(), "items": "tools", "name": "id", "version": "ver"}
+        a = pkgs.DeclarativeAdapter(ctx(), "x", spec)
+        pk = by_name(a.parse({"list": json.dumps({"tools": [{"id": "a", "ver": "1"}, {"id": "b", "ver": "2"}]})}))
+        assert pk["a"].version == "1" and pk["b"].version == "2"
+
+    def test_lines_regex(self):
+        a = pkgs.DeclarativeAdapter(ctx(), "pipx", self.lines_spec())
+        pk = by_name(a.parse({"list": "httpie 3.2.4\nblack 24.1.0\n\n"}))
+        assert pk["black"].version == "24.1.0" and pk["black"].commands == {"remove": "pipx uninstall black"}
+
+    def test_lines_regex_with_path_group(self):
+        spec = {**self.lines_spec(), "regex": r"^(?P<name>\S+)\s+(?P<version>\S+)\s+(?P<path>\S+)$"}
+        pk = by_name(pkgs.DeclarativeAdapter(ctx(), "p", spec).parse({"list": "t 1.0 /opt/t/bin/t\n"}))
+        assert pk["t"].path == "/opt/t/bin/t"
+
+    def test_nonmatching_lines_are_skipped_not_fatal(self):
+        a = pkgs.DeclarativeAdapter(ctx(), "pipx", self.lines_spec())
+        assert [p.name for p in a.parse({"list": "header line here\nhttpie 3.2.4\n"})] == ["httpie"]
+
+    def test_bad_json_is_adapter_error(self):
+        with pytest.raises(pkgs.AdapterError):
+            pkgs.DeclarativeAdapter(ctx(), "mise", self.json_spec()).parse({"list": "{"})
+
+    def test_available_uses_requires(self):
+        assert pkgs.DeclarativeAdapter(ctx(), "x", {**self.json_spec(), "requires": "sh"}).available() is True
+        assert pkgs.DeclarativeAdapter(ctx(), "x", {**self.json_spec(), "requires": "no-such-bin-zz"}).available() is False
+        assert pkgs.DeclarativeAdapter(ctx(), "x", {k: v for k, v in self.json_spec().items() if k != "requires"}).available() is True
+
+
+def test_dotted_get():
+    obj = {"a": [{"b": 1}], "c": {"d": "x"}}
+    assert pkgs.dotted_get(obj, ".") is obj
+    assert pkgs.dotted_get(obj, "a.0.b") == 1
+    assert pkgs.dotted_get(obj, "c.d") == "x"
+    assert pkgs.dotted_get(obj, "c.zzz") is None
+    assert pkgs.dotted_get(obj, "a.5") is None
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

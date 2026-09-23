@@ -1,0 +1,692 @@
+{
+ "entries": [
+  {
+   "path": "/home/wsl/.local/bin/ccmonitor",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/ccmonitor",
+   "mtime": 1770215577.353334,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/fzf",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1775279688.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/sqlite-utils",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1719508433.9156704,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/gqt",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1710013621.1012938,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/python3.8",
+   "is_symlink": true,
+   "target": "/tmp/claude-1000/-mnt-c-Users-TTE-Documents-admin-timesheets-WPT-TSS-Sign-sign-timesheets-v2-sign-timesheets-v2-windows/d621479a-605a-42ea-b5f2-f97cb2aa2a09/scratchpad/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8",
+   "mtime": 1787909881.4085603,
+   "head": "",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/agent",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
+   "mtime": 1770133294.2717006,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/recurrent",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708502934.8869781,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/shakespeare",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708502934.9169784,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/pathman",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/opt/pathman-v0.6.0/bin/pathman",
+   "mtime": 1763993350.9304905,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/herdr",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1787080718.3267326,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/libwinpthread-1.dll",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1762822365.0,
+   "head": "4d5a9000",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/stack",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708502122.713097,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/distro",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1719508433.4856722,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/claude-monitor",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/claude-monitor",
+   "mtime": 1770215577.353334,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/session-chain.py",
+   "is_symlink": true,
+   "target": "/home/wsl/dev/personal/cc-picker/tools/session-chain.py",
+   "mtime": 1789661670.8483684,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/uv",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1760822398.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/python3.13",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13",
+   "mtime": 1761834558.1794527,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/serena",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/serena-agent/bin/serena",
+   "mtime": 1778753918.8407447,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/aider",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/aider-chat/bin/aider",
+   "mtime": 1747985318.9796593,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/poetry",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/pipx/venvs/poetry/bin/poetry",
+   "mtime": 1760621944.7639327,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/hexyl",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/opt/hexyl-v0.16.0/bin/hexyl",
+   "mtime": 1764936487.950216,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/goose.exe",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1762822365.0,
+   "head": "4d5a9000",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/typst",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1787066909.8134573,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/git-filter-repo",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/git-filter-repo/bin/git-filter-repo",
+   "mtime": 1785159198.6211834,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/yq",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/opt/yq-v4.52.2/bin/yq",
+   "mtime": 1770812988.9178379,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/httpx",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1719508433.5956717,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/claude-lineage.py",
+   "is_symlink": true,
+   "target": "/home/wsl/dev/personal/cc-picker/tools/claude-lineage.py",
+   "mtime": 1789661670.8483684,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/tode",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1787728407.519159,
+   "head": "23212f62",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/temporal-service.exe",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761663784.0,
+   "head": "4d5a9000",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/cursor-agent",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
+   "mtime": 1770133294.2717006,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1788808991.2550766,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/openai",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1719508433.8556707,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/llm",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1719508433.9456704,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/grove",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1778755858.640747,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/gh",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/opt/gh-v2.100.0/bin/gh",
+   "mtime": 1788866626.689559,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/robotmcp",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/rf-mcp/bin/robotmcp",
+   "mtime": 1785500535.2480912,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/lsd",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/opt/lsd-v1.2.0/bin/lsd",
+   "mtime": 1763992463.2421503,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/rf-mcp",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/rf-mcp/bin/rf-mcp",
+   "mtime": 1785500535.2480912,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/lazydocker",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1749158125.1821494,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/claude",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/claude/versions/2.1.280",
+   "mtime": 1790141904.7350056,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/wsl-flightrec.sh",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1788808991.2645173,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/claude-code-monitor",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/claude-code-monitor",
+   "mtime": 1770215577.353334,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/webi",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1779976309.7736862,
+   "head": "23212f62",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/libgcc_s_seh-1.dll",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1762822365.0,
+   "head": "4d5a9000",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/feedforward",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708502934.7969775,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/uvx",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1760822398.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/chunkhound",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/chunkhound/bin/chunkhound",
+   "mtime": 1768552473.0661957,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/jcode",
+   "is_symlink": true,
+   "target": "/home/wsl/.jcode/builds/stable/jcode",
+   "mtime": 1772799788.751327,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/spf",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1780854512.9816575,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/cmonitor",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/cmonitor",
+   "mtime": 1770215577.353334,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/code",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1782484338.4283693,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/temporal.exe",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761663784.0,
+   "head": "4d5a9000",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/cc-picker.py",
+   "is_symlink": true,
+   "target": "/home/wsl/dev/personal/cc-picker/cc-picker.py",
+   "mtime": 1789660124.7966719,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/tabulate",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1710013621.0812936,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/tqdm",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1719508433.2356732,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/foundryctl",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1784317814.1278293,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/zoxide",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761183153.5768423,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/serena-hooks",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/serena-agent/bin/serena-hooks",
+   "mtime": 1778753918.8407447,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/ccm",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/ccm",
+   "mtime": 1770215577.353334,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/qodana",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1696848391.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/libstdc++-6.dll",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1762822365.0,
+   "head": "4d5a9000",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/zed",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/zed.app/bin/zed",
+   "mtime": 1785943897.8979058,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/gan-mnist",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708502934.8269777,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/trip",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/opt/trippy-v0.13.0/bin/trip",
+   "mtime": 1764774480.0202756,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/aider-install",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1747984851.01118,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/jdtls-reaper.sh",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1782469253.8706522,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/chunkhound-mcp",
+   "is_symlink": true,
+   "target": "/home/wsl/.local/share/uv/tools/chunkhound/bin/chunkhound-mcp",
+   "mtime": 1768552473.0661957,
+   "head": "23212f68",
+   "version": null
+  },
+  {
+   "path": "/home/wsl/.local/bin/mnist",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708502934.856978,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/bashly",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761642722.3061826,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/cagent",
+   "is_symlink": true,
+   "target": "/mnt/wsl/docker-desktop/cli-tools/usr/local/bin/cagent",
+   "mtime": 1774890849.5160382,
+   "head": "",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/completely",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761642722.2541785,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/nsys",
+   "is_symlink": true,
+   "target": "/etc/alternatives/nsys",
+   "mtime": 1719415077.659044,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/ollama",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1776397089.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/kramdown",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761642722.186173,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/usbip",
+   "is_symlink": true,
+   "target": "/etc/alternatives/usbip",
+   "mtime": 1775940846.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/lazygit",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1705440148.899798,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/rougify",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1761642722.0101588,
+   "head": "23212f75",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/kind",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1697784313.735887,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/hasura3",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1708545049.2810955,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/minikube",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1697785322.1825283,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/portlookup",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1656330345.8516266,
+   "head": "23212f62",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/oh-my-posh",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1701330075.2042882,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/starship",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1745769440.0,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/trunk",
+   "is_symlink": false,
+   "target": null,
+   "mtime": 1706122812.482052,
+   "head": "23212f62",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/kubectl",
+   "is_symlink": true,
+   "target": "/mnt/wsl/docker-desktop/cli-tools/usr/local/bin/kubectl",
+   "mtime": 1789613728.071798,
+   "head": "7f454c46",
+   "version": null
+  },
+  {
+   "path": "/usr/local/bin/nsys-ui",
+   "is_symlink": true,
+   "target": "/etc/alternatives/nsys-ui",
+   "mtime": 1719415077.6690445,
+   "head": "23212f62",
+   "version": null
+  }
+ ]
+}

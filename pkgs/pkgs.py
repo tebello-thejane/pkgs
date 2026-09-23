@@ -298,6 +298,10 @@ class Adapter:
     def run(self, *cmd: str) -> str:
         return run(list(cmd), timeout=self.ctx.timeout)
 
+    @property
+    def enabled(self) -> bool:
+        return self.ctx.enabled(self.id)
+
 
 ADAPTERS: list[type[Adapter]] = []
 
@@ -942,6 +946,246 @@ class PipxAdapter(Adapter):
                 commands=self.cmds(remove=f"pipx uninstall {name}", upgrade=f"pipx upgrade {name}", info="pipx list --include-injected"),
                 extra={"python_version": meta.get("python_version")},
             ))
+        return out
+
+
+# ── webi ─────────────────────────────────────────────────────────────────────
+
+WEBI_DIR_RE = re.compile(r"^(?P<name>.+?)-v(?P<version>\d[^/]*)$")
+
+
+def version_key(v: str) -> tuple:
+    return tuple(int(x) if x.isdigit() else x for x in re.split(r"[.\-+]", v))
+
+
+def symlinks_in(dirs: Iterable[str]) -> tuple[dict[str, str], dict[str, float]]:
+    links: dict[str, str] = {}
+    mtimes: dict[str, float] = {}
+    for d in dirs:
+        try:
+            entries = list(os.scandir(expand(d)))
+        except OSError:
+            continue
+        for e in entries:
+            if e.is_symlink():
+                try:
+                    links[e.path] = os.readlink(e.path)
+                    mtimes[e.path] = e.stat(follow_symlinks=False).st_mtime
+                except OSError:
+                    continue
+    return links, mtimes
+
+
+@register
+class WebiAdapter(Adapter):
+    id, label, scope = "webi", "webi", "user"
+
+    def opt(self) -> str:
+        return os.path.join(self.ctx.home, ".local/opt")
+
+    def available(self) -> bool:
+        return os.path.isdir(self.opt())
+
+    def collect(self) -> dict[str, Any]:
+        entries = {e.name: e.stat(follow_symlinks=False).st_mtime for e in os.scandir(self.opt())}
+        links, mtimes = symlinks_in(self.ctx.config.loose_dirs)
+        return {"opt": self.opt(), "entries": entries, "symlinks": links, "link_mtimes": mtimes}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        opt = raw["opt"]
+        versions: dict[str, dict[str, str]] = {}  # name -> version -> dirname
+        for entry in raw["entries"]:
+            m = WEBI_DIR_RE.match(entry)
+            if m:
+                versions.setdefault(m["name"], {})[m["version"]] = entry
+        # which link points into which versioned dir
+        linked: dict[str, list[str]] = {}  # dirname -> [link paths]
+        for link, target in raw["symlinks"].items():
+            absolute = target if os.path.isabs(target) else os.path.normpath(os.path.join(os.path.dirname(link), target))
+            if absolute.startswith(opt + "/"):
+                dirname = absolute[len(opt) + 1:].split("/", 1)[0]
+                linked.setdefault(dirname, []).append(link)
+        out: list[Package] = []
+        for name, vers in sorted(versions.items()):
+            active_dir = next((d for v, d in sorted(vers.items(), key=lambda kv: version_key(kv[0]), reverse=True) if d in linked), None)
+            active = active_dir is not None
+            if not active_dir:
+                active_dir = vers[max(vers, key=version_key)]
+            version = WEBI_DIR_RE.match(active_dir)["version"]
+            links = sorted(linked.get(active_dir, []))
+            bins = [os.path.basename(l) for l in links]
+            dir_path = os.path.join(opt, active_dir)
+            if links:
+                installed_at, basis = iso_from_epoch(raw["link_mtimes"][links[0]]), f"mtime:{links[0]}"
+            else:
+                installed_at, basis = iso_from_epoch(raw["entries"][active_dir]), f"mtime:{dir_path}"
+            remove = " && ".join([f"rm -- {shq(l)}" for l in links] + [f"rm -rf -- {shq(dir_path)}"])
+            out.append(Package(
+                name=name, version=version, source=self.id, scope=self.scope,
+                path=links[0] if links else dir_path, bins=bins, installed_at=installed_at, installed_at_basis=basis,
+                requested=True, origin="webi",
+                commands=self.cmds(remove=remove, upgrade=f"webi {name}", info=f"ls -la {shq(dir_path)}"),
+                extra={"versions": sorted(vers, key=version_key), "active": active, "dir": active_dir},
+            ))
+        return out
+
+
+# ── loose ────────────────────────────────────────────────────────────────────
+
+SYSTEM_LOOSE_DIRS = frozenset({"/usr/local/bin", "/usr/local/sbin", "/opt/bin"})
+
+
+def sniff_kind(head: bytes, is_symlink: bool) -> str:
+    if head.startswith(b"\x7fELF"):
+        return "elf"
+    if head.startswith(b"#!"):
+        return "script"
+    if head.startswith(b"MZ"):
+        return "windows-pe"
+    if is_symlink:
+        return "symlink"
+    return "other"
+
+
+@register
+class LooseAdapter(Adapter):
+    id, label, scope = "loose", "Loose files", "user"
+
+    def available(self) -> bool:
+        return any(os.path.isdir(expand(d)) for d in self.ctx.config.loose_dirs)
+
+    def collect(self) -> dict[str, Any]:
+        entries: list[dict[str, Any]] = []
+        for d in self.ctx.config.loose_dirs:
+            try:
+                scan = list(os.scandir(expand(d)))
+            except OSError:
+                continue
+            for e in scan:
+                if e.is_dir(follow_symlinks=False):
+                    continue
+                if e.path in self.ctx.claimed:
+                    continue
+                rec: dict[str, Any] = {"path": e.path, "is_symlink": e.is_symlink(), "target": None,
+                                       "mtime": e.stat(follow_symlinks=False).st_mtime, "head": "", "version": None}
+                if e.is_symlink():
+                    try:
+                        rec["target"] = os.readlink(e.path)
+                    except OSError:
+                        pass
+                try:
+                    with open(e.path, "rb") as fh:
+                        rec["head"] = fh.read(4).hex()
+                except OSError:
+                    pass
+                if self.ctx.probe_versions and rec["head"] and not rec["head"].startswith("4d5a"):
+                    try:
+                        rec["version"] = first_line(run([e.path, "--version"], timeout=2)) or None
+                    except AdapterError:
+                        rec["version"] = None
+                entries.append(rec)
+        return {"entries": entries}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        out: list[Package] = []
+        for rec in raw["entries"]:
+            path = rec["path"]
+            if path in self.ctx.claimed:
+                continue
+            name = os.path.basename(path)
+            kind = sniff_kind(bytes.fromhex(rec["head"]) if rec["head"] else b"", rec["is_symlink"])
+            target = rec["target"]
+            if target and not os.path.isabs(target):
+                target = os.path.normpath(os.path.join(os.path.dirname(path), target))
+            scope = "system" if os.path.dirname(path) in SYSTEM_LOOSE_DIRS else "user"
+            out.append(Package(
+                name=name, version=rec.get("version"), source=self.id, scope=scope, path=path, bins=[name],
+                installed_at=iso_from_epoch(rec["mtime"]), installed_at_basis=f"mtime:{path}", requested=True,
+                origin=target,
+                commands=self.cmds(remove=f"rm -- {shq(path)}", info=f"file {shq(path)}"),
+                extra={"kind": kind, "target": target},
+            ))
+        return out
+
+
+# ── Declarative ──────────────────────────────────────────────────────────────
+
+
+def dotted_get(obj: Any, path: str) -> Any:
+    if path in ("", "."):
+        return obj
+    cur = obj
+    for part in path.split("."):
+        if isinstance(cur, dict):
+            cur = cur.get(part)
+        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return None
+        if cur is None:
+            return None
+    return cur
+
+
+class DeclarativeAdapter(Adapter):
+    """A source defined entirely in config.toml (§7)."""
+
+    def __init__(self, ctx: Context, sid: str, spec: dict[str, Any]) -> None:
+        super().__init__(ctx)
+        self.id = sid
+        self.label = spec.get("label", sid)
+        self.scope = spec.get("scope", "user")
+        self.spec = spec
+
+    def available(self) -> bool:
+        req = self.spec.get("requires")
+        return True if not req else shutil.which(req) is not None
+
+    def collect(self) -> dict[str, Any]:
+        try:
+            cp = subprocess.run(self.spec["list"], shell=True, capture_output=True, text=True, timeout=self.ctx.timeout, check=False)
+        except subprocess.TimeoutExpired:
+            raise AdapterError(f"{self.spec['list']}: timed out after {self.ctx.timeout:g}s") from None
+        if cp.returncode != 0:
+            raise AdapterError(f"{self.spec['list']}: exit {cp.returncode}: {first_line(cp.stderr)}")
+        return {"list": cp.stdout}
+
+    def _cmds(self, name: str) -> dict[str, str]:
+        return self.cmds(**{k: self.spec[k].format(name=name) for k in ("remove", "upgrade", "info") if k in self.spec})
+
+    def _pkg(self, name: str, version: Any, path: str | None = None) -> Package:
+        return Package(name=name, version=str(version) if version is not None else None, source=self.id, scope=self.scope,
+                       path=path, bins=[], installed_at=None, installed_at_basis="unknown", requested=True, origin=None,
+                       commands=self._cmds(name), extra={})
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        spec = self.spec
+        out: list[Package] = []
+        if spec["format"] == "json":
+            try:
+                data = json.loads(raw["list"])
+            except json.JSONDecodeError as e:
+                raise AdapterError(f"{spec['list']}: not JSON: {e}") from None
+            items = dotted_get(data, spec.get("items", "."))
+            if isinstance(items, dict):
+                for key, item in items.items():
+                    name = key if spec["name"] == "$key" else dotted_get(item, spec["name"])
+                    if name:
+                        out.append(self._pkg(str(name), dotted_get(item, spec["version"]) if spec.get("version") else None))
+            elif isinstance(items, list):
+                for item in items:
+                    name = dotted_get(item, spec["name"])
+                    if name:
+                        out.append(self._pkg(str(name), dotted_get(item, spec["version"]) if spec.get("version") else None))
+            elif items is not None:
+                raise AdapterError(f"{spec['list']}: items at {spec.get('items', '.')!r} is not a list or table")
+        else:
+            rx = re.compile(spec["regex"])
+            for ln in raw["list"].splitlines():
+                m = rx.match(ln)
+                if m:
+                    g = m.groupdict()
+                    out.append(self._pkg(g["name"], g.get("version"), g.get("path")))
         return out
 
 
