@@ -250,5 +250,137 @@ class TestCargo:
             pkgs.CargoAdapter(ctx()).parse({**self.raw(), "crates2": '{"installs":{"bad key":{}}}'})
 
 
+class TestUv:
+    def raw(self):
+        tool_dir = (FIXTURES / "uv" / "tool_dir.txt").read_text().strip()
+        return {"list": fixture("uv", "tool_list.txt"), "tool_dir": tool_dir,
+                "receipts": json.loads(fixture("uv", "receipts.json"))}
+
+    def _pick(self, name):
+        pk = by_name(pkgs.UvAdapter(ctx()).parse(self.raw()))
+        if name not in pk:
+            pytest.skip(f"uv tool `{name}` not installed on this box")
+        return pk[name]
+
+    def test_claude_monitor_entrypoints(self):
+        cm = self._pick("claude-monitor")
+        assert cm.version == "3.1.0"
+        assert "ccm" in cm.bins and "claude-monitor" in cm.bins
+        assert cm.path == "/home/wsl/.local/bin/ccm"
+        assert cm.installed_at_basis == "mtime:/home/wsl/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
+        assert cm.commands == {"remove": "uv tool uninstall claude-monitor", "upgrade": "uv tool upgrade claude-monitor",
+                               "info": "uv tool list"}
+        assert "claude-monitor" in cm.extra["requirements"]
+
+    def test_aider_records_python(self):
+        a = self._pick("aider-chat")
+        assert a.origin == "python3.12" and a.extra["python"] == "python3.12"
+        assert "aider-chat" in a.extra["requirements"]
+
+    def test_missing_receipt_degrades(self):
+        raw = self.raw()
+        if "aider-chat" not in raw["receipts"]:
+            pytest.skip("aider-chat not installed")
+        del raw["receipts"]["aider-chat"]
+        pk = by_name(pkgs.UvAdapter(ctx()).parse(raw))
+        assert "aider" in pk["aider-chat"].bins
+        assert pk["aider-chat"].installed_at is None and pk["aider-chat"].origin is None
+
+    def test_empty_and_malformed(self):
+        assert pkgs.UvAdapter(ctx()).parse({**self.raw(), "list": "No tools installed\n", "receipts": {}}) == []
+        with pytest.raises(pkgs.AdapterError):
+            pkgs.UvAdapter(ctx()).parse({**self.raw(), "list": "- orphan entrypoint\n"})
+
+
+class TestNpm:
+    ROOT = "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+
+    def raw(self):
+        return {"ls": fixture("npm", "ls.json"), "root": fixture("npm", "root.txt").strip(),
+                "package_jsons": json.loads(fixture("npm", "package_jsons.json"))}
+
+    def _pick(self, name):
+        pk = by_name(pkgs.NpmAdapter(ctx()).parse(self.raw()))
+        if name not in pk:
+            pytest.skip(f"npm `{name}` not installed on this box")
+        return pk[name]
+
+    def test_codeburn(self):
+        c = self._pick("codeburn")
+        assert c.version and "codeburn" in c.bins and c.path == f"{self.ROOT}/codeburn"
+        assert c.installed_at_basis == f"mtime:{self.ROOT}/codeburn/package.json"
+        assert c.origin == "npm" and c.requested is True and c.extra == {"root": self.ROOT}
+        assert c.commands == {"remove": "npm rm -g codeburn", "upgrade": "npm i -g codeburn@latest", "info": "npm view codeburn"}
+
+    def test_scoped_package_with_two_bins(self):
+        k = self._pick("@kilocode/cli")
+        assert "kilo" in k.bins and "kilocode" in k.bins
+        assert k.path == f"{self.ROOT}/@kilocode/cli"
+
+    def test_bundled_not_requested(self):
+        pk = by_name(pkgs.NpmAdapter(ctx()).parse(self.raw()))
+        assert pk["npm"].requested is False and pk["corepack"].requested is False
+
+    def test_string_bin_field(self):
+        raw = self.raw()
+        raw["ls"] = json.dumps({"name": "lib", "dependencies": {"solo": {"version": "1.0.0"}}})
+        raw["package_jsons"] = {"solo": [json.dumps({"name": "solo", "bin": "cli.js"}), 1.0]}
+        pk = by_name(pkgs.NpmAdapter(ctx()).parse(raw))
+        assert pk["solo"].bins == ["solo"]
+
+    def test_empty_and_malformed(self):
+        assert pkgs.NpmAdapter(ctx()).parse({"ls": '{"name":"lib"}', "root": self.ROOT, "package_jsons": {}}) == []
+        with pytest.raises(pkgs.AdapterError):
+            pkgs.NpmAdapter(ctx()).parse({"ls": "{", "root": self.ROOT, "package_jsons": {}})
+
+
+class TestPnpm:
+    def test_pnpm_no_dependencies_key(self):
+        raw = {"ls": fixture("pnpm", "ls.json"), "root": "/home/wsl/.local/share/pnpm/global/5/node_modules", "package_jsons": {}}
+        assert pkgs.PnpmAdapter(ctx()).parse(raw) == []
+
+    def test_pnpm_with_dependencies(self):
+        raw = {"ls": json.dumps([{"path": "/g/5", "private": False, "dependencies": {"tsx": {"version": "4.0.0", "from": "tsx"}}}]),
+               "root": "/g/5/node_modules", "package_jsons": {"tsx": [json.dumps({"bin": {"tsx": "x.js"}}), 5.0]}}
+        pk = by_name(pkgs.PnpmAdapter(ctx()).parse(raw))
+        assert pk["tsx"].version == "4.0.0" and pk["tsx"].commands["remove"] == "pnpm rm -g tsx"
+        assert pk["tsx"].commands["upgrade"] == "pnpm add -g tsx@latest" and pk["tsx"].origin == "pnpm"
+
+
+class TestGo:
+    def test_gh_binary_metadata(self):
+        raw = {"gopath": "/home/wsl/go",
+               "bins": {"/home/wsl/go/bin/gh": [fixture("go", "version_m.txt"), 1758620682.0]}}
+        pk = by_name(pkgs.GoAdapter(ctx()).parse(raw))
+        gh = pk["gh"]
+        assert gh.version == "v2.100.0" and gh.origin == "github.com/cli/cli/v2"
+        assert gh.extra == {"module": "github.com/cli/cli/v2", "package": "github.com/cli/cli/v2/cmd/gh", "go": "go1.26.8"}
+        assert gh.commands["upgrade"] == "go install github.com/cli/cli/v2/cmd/gh@latest"
+        assert gh.commands["remove"] == "rm -- '/home/wsl/go/bin/gh'"
+        assert gh.commands["info"] == "go version -m '/home/wsl/go/bin/gh'"
+        assert gh.bins == ["gh"] and gh.path == "/home/wsl/go/bin/gh"
+
+    def test_non_go_binary_is_skipped(self):
+        raw = {"gopath": "/g", "bins": {"/g/bin/x": ["/g/bin/x: not executable file\n", 1.0]}}
+        assert pkgs.GoAdapter(ctx()).parse(raw) == []
+
+    def test_empty(self):
+        assert pkgs.GoAdapter(ctx()).parse({"gopath": "/g", "bins": {}}) == []
+
+
+class TestPipx:
+    def test_httpie(self):
+        pk = by_name(pkgs.PipxAdapter(ctx()).parse({"list": fixture("pipx", "list.json")}))
+        h = pk["httpie"]
+        assert h.version == "3.2.4" and set(h.bins) == {"http", "https", "httpie"}
+        assert h.path == "/home/wsl/.local/bin/http" and h.origin == "Python 3.12.3"
+        assert h.commands == {"remove": "pipx uninstall httpie", "upgrade": "pipx upgrade httpie", "info": "pipx list --include-injected"}
+
+    def test_empty_and_malformed(self):
+        assert pkgs.PipxAdapter(ctx()).parse({"list": '{"venvs":{}}'}) == []
+        with pytest.raises(pkgs.AdapterError):
+            pkgs.PipxAdapter(ctx()).parse({"list": "nope"})
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

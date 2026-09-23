@@ -705,6 +705,246 @@ class CargoAdapter(Adapter):
         return out
 
 
+# ── uv ───────────────────────────────────────────────────────────────────────
+
+UV_TOOL_LINE = re.compile(r"^(\S+) v(\S+)$")
+
+
+@register
+class UvAdapter(Adapter):
+    id, label, scope = "uv", "uv tool", "user"
+
+    def available(self) -> bool:
+        return shutil.which("uv") is not None
+
+    def collect(self) -> dict[str, Any]:
+        listing = self.run("uv", "tool", "list")
+        tool_dir = self.run("uv", "tool", "dir").strip()
+        receipts: dict[str, list] = {}
+        try:
+            for n in os.listdir(tool_dir):
+                p = os.path.join(tool_dir, n, "uv-receipt.toml")
+                try:
+                    with open(p, encoding="utf-8") as fh:
+                        receipts[n] = [fh.read(), os.stat(p).st_mtime, p]
+                except OSError:
+                    continue
+        except OSError:
+            pass
+        return {"list": listing, "tool_dir": tool_dir, "receipts": receipts}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        out: list[Package] = []
+        current: Package | None = None
+        for ln in raw["list"].splitlines():
+            if not ln.strip() or ln.startswith("No tools"):
+                continue
+            if ln.startswith("- "):
+                if current is None:
+                    raise AdapterError(f"uv tool list: entrypoint before any tool: {ln!r}")
+                if ln[2:].strip() not in current.bins:
+                    current.bins.append(ln[2:].strip())
+                continue
+            m = UV_TOOL_LINE.match(ln.strip())
+            if not m:
+                raise AdapterError(f"uv tool list: unexpected line {ln!r}")
+            name, version = m.groups()
+            receipt = raw["receipts"].get(name)
+            bins: list[str] = []
+            path = None
+            installed_at, basis = None, "unknown"
+            python = None
+            requirements: list[str] = []
+            if receipt:
+                text, mtime, rpath = receipt
+                try:
+                    tool = tomllib.loads(text).get("tool", {})
+                except tomllib.TOMLDecodeError:
+                    tool = {}
+                for ep in tool.get("entrypoints", []):
+                    bins.append(ep.get("name") or os.path.basename(ep.get("install-path", "")))
+                    path = path or ep.get("install-path")
+                python = tool.get("python")
+                requirements = [r.get("name") for r in tool.get("requirements", []) if r.get("name")]
+                installed_at, basis = iso_from_epoch(mtime), f"mtime:{rpath}"
+            current = Package(
+                name=name, version=version, source=self.id, scope=self.scope, path=path, bins=bins,
+                installed_at=installed_at, installed_at_basis=basis, requested=True, origin=python,
+                commands=self.cmds(remove=f"uv tool uninstall {name}", upgrade=f"uv tool upgrade {name}", info="uv tool list"),
+                extra={"python": python, "requirements": requirements},
+            )
+            out.append(current)
+        for p in out:
+            if p.path is None and p.bins:
+                p.path = os.path.join(self.ctx.home, ".local/bin", p.bins[0])
+        return out
+
+
+# ── npm / pnpm ───────────────────────────────────────────────────────────────
+
+NODE_BUNDLED = frozenset({"npm", "corepack"})
+
+
+class NodeGlobalAdapter(Adapter):
+    tool = ""
+    remove_fmt = ""
+    upgrade_fmt = ""
+    info_fmt = ""
+
+    def available(self) -> bool:
+        return shutil.which(self.tool) is not None
+
+    def _deps(self, text: str) -> dict[str, dict]:
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as e:
+            raise AdapterError(f"{self.tool} ls -g: not JSON: {e}") from None
+        if isinstance(data, list):  # pnpm: one object per global dir
+            deps: dict[str, dict] = {}
+            for d in data:
+                deps.update(d.get("dependencies") or {})
+            return deps
+        return data.get("dependencies") or {}
+
+    def collect(self) -> dict[str, Any]:
+        ls = self.run(self.tool, "ls", "-g", "--depth=0", "--json")
+        root = self.run(self.tool, "root", "-g").strip()
+        pjs: dict[str, list | None] = {}
+        for name in self._deps(ls):
+            p = os.path.join(root, name, "package.json")
+            try:
+                with open(p, encoding="utf-8") as fh:
+                    pjs[name] = [fh.read(), os.stat(p).st_mtime]
+            except OSError:
+                pjs[name] = None
+        return {"ls": ls, "root": root, "package_jsons": pjs}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        root = raw["root"]
+        out: list[Package] = []
+        for name, info in self._deps(raw["ls"]).items():
+            pj = raw["package_jsons"].get(name)
+            bins: list[str] = []
+            installed_at, basis = None, "unknown"
+            if pj:
+                text, mtime = pj
+                try:
+                    bin_field = json.loads(text).get("bin")
+                except json.JSONDecodeError:
+                    bin_field = None
+                if isinstance(bin_field, str):
+                    bins = [name.split("/")[-1]]
+                elif isinstance(bin_field, dict):
+                    bins = sorted(bin_field)
+                installed_at, basis = iso_from_epoch(mtime), f"mtime:{os.path.join(root, name, 'package.json')}"
+            out.append(Package(
+                name=name, version=info.get("version"), source=self.id, scope=self.scope,
+                path=os.path.join(root, name), bins=bins, installed_at=installed_at, installed_at_basis=basis,
+                requested=name not in NODE_BUNDLED, origin=self.tool,
+                commands=self.cmds(remove=self.remove_fmt.format(name=name), upgrade=self.upgrade_fmt.format(name=name),
+                                   info=self.info_fmt.format(name=name)),
+                extra={"root": root},
+            ))
+        return out
+
+
+@register
+class NpmAdapter(NodeGlobalAdapter):
+    id, label, scope, tool = "npm", "npm -g", "user", "npm"
+    remove_fmt, upgrade_fmt, info_fmt = "npm rm -g {name}", "npm i -g {name}@latest", "npm view {name}"
+
+
+@register
+class PnpmAdapter(NodeGlobalAdapter):
+    id, label, scope, tool = "pnpm", "pnpm -g", "user", "pnpm"
+    remove_fmt, upgrade_fmt, info_fmt = "pnpm rm -g {name}", "pnpm add -g {name}@latest", "pnpm view {name}"
+
+
+# ── go ───────────────────────────────────────────────────────────────────────
+
+
+@register
+class GoAdapter(Adapter):
+    id, label, scope = "go", "Go", "user"
+
+    def available(self) -> bool:
+        return shutil.which("go") is not None
+
+    def collect(self) -> dict[str, Any]:
+        gopath = self.run("go", "env", "GOPATH").strip()
+        bins: dict[str, list] = {}
+        try:
+            entries = os.scandir(os.path.join(gopath, "bin"))
+        except OSError:
+            return {"gopath": gopath, "bins": bins}
+        for e in entries:
+            if e.is_file():
+                try:
+                    bins[e.path] = [self.run("go", "version", "-m", e.path), e.stat().st_mtime]
+                except AdapterError as err:
+                    bins[e.path] = [str(err), e.stat().st_mtime]
+        return {"gopath": gopath, "bins": bins}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        out: list[Package] = []
+        for path, (text, mtime) in raw["bins"].items():
+            lines = text.splitlines()
+            if not lines or ": go" not in lines[0]:
+                continue
+            go_ver = lines[0].rsplit(": ", 1)[-1].strip()
+            fields = {}
+            for ln in lines[1:]:
+                parts = ln.strip().split("\t")
+                if parts[0] in ("path", "mod") and len(parts) >= 2:
+                    fields[parts[0]] = parts[1:]
+            module, version = (fields.get("mod") or [None, None])[:2]
+            package = (fields.get("path") or [None])[0]
+            name = os.path.basename(path)
+            out.append(Package(
+                name=name, version=version, source=self.id, scope=self.scope, path=path, bins=[name],
+                installed_at=iso_from_epoch(mtime), installed_at_basis=f"mtime:{path}", requested=True, origin=module,
+                commands=self.cmds(remove=f"rm -- {shq(path)}",
+                                   upgrade=f"go install {package}@latest" if package else None,
+                                   info=f"go version -m {shq(path)}"),
+                extra={"module": module, "package": package, "go": go_ver},
+            ))
+        return out
+
+
+# ── pipx ─────────────────────────────────────────────────────────────────────
+
+
+@register
+class PipxAdapter(Adapter):
+    id, label, scope = "pipx", "pipx", "user"
+
+    def available(self) -> bool:
+        return shutil.which("pipx") is not None
+
+    def collect(self) -> dict[str, Any]:
+        return {"list": self.run("pipx", "list", "--json")}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        try:
+            venvs = json.loads(raw["list"]).get("venvs", {})
+        except (json.JSONDecodeError, AttributeError) as e:
+            raise AdapterError(f"pipx list --json: {e}") from None
+        out: list[Package] = []
+        for name, v in venvs.items():
+            meta = v.get("metadata", {})
+            mp = meta.get("main_package", {})
+            apps = list(mp.get("apps", []))
+            paths = [p.get("__Path__") for p in mp.get("app_paths", []) if isinstance(p, dict)]
+            out.append(Package(
+                name=name, version=mp.get("package_version"), source=self.id, scope=self.scope,
+                path=paths[0] if paths else None, bins=apps, installed_at=None, installed_at_basis="unknown",
+                requested=True, origin=meta.get("python_version"),
+                commands=self.cmds(remove=f"pipx uninstall {name}", upgrade=f"pipx upgrade {name}", info="pipx list --include-injected"),
+                extra={"python_version": meta.get("python_version")},
+            ))
+        return out
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
 

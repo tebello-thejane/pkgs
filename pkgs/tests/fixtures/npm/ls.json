@@ -1,0 +1,77 @@
+{
+  "name": "lib",
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": {
+      "version": "0.42.0",
+      "overridden": false
+    },
+    "@kilocode/cli": {
+      "version": "7.3.54",
+      "overridden": false
+    },
+    "@mariozechner/pi-coding-agent": {
+      "version": "0.70.0",
+      "overridden": false
+    },
+    "@microsoft/inshellisense": {
+      "version": "0.0.1",
+      "overridden": false
+    },
+    "@ollama/pi-web-search": {
+      "version": "0.0.5",
+      "overridden": false
+    },
+    "@zed-industries/claude-code-acp": {
+      "version": "0.16.2",
+      "overridden": false
+    },
+    "codeburn": {
+      "version": "0.9.8",
+      "overridden": false
+    },
+    "corepack": {
+      "version": "0.34.2",
+      "overridden": false
+    },
+    "dirac-cli": {
+      "version": "0.3.44",
+      "overridden": false
+    },
+    "npm": {
+      "version": "11.18.0",
+      "overridden": false
+    },
+    "openclaw": {
+      "version": "2026.3.23-2",
+      "overridden": false
+    },
+    "penecho": {
+      "version": "0.5.1",
+      "overridden": false
+    },
+    "pptxgenjs": {
+      "version": "4.0.1",
+      "overridden": false
+    },
+    "react-dom": {
+      "version": "19.2.5",
+      "overridden": false
+    },
+    "react-icons": {
+      "version": "5.6.0",
+      "overridden": false
+    },
+    "react": {
+      "version": "19.2.5",
+      "overridden": false
+    },
+    "sharp": {
+      "version": "0.34.5",
+      "overridden": false
+    },
+    "wabt": {
+      "version": "1.0.39",
+      "overridden": false
+    }
+  }
+}
