@@ -1,0 +1,81 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Fake `pkgs` for TUI tests (contract: SPEC-tui §11). Replays fixture files from this directory's parent.
+
+PKGS_FAKE_FIXTURE      fixture name or absolute path replayed for `pkgs --jsonl` (default jsonl-full.txt);
+                       exit = the end event's "exit", 9 if there is no end event
+PKGS_FAKE_CACHE        envelope printed for `pkgs --cached --json` (default envelope-full.json)
+PKGS_FAKE_DIFF         file printed for `pkgs diff --json` (default diff-full.json)
+PKGS_FAKE_NO_SNAPSHOT  "1" makes `pkgs diff --json` exit 3 with "no snapshot yet" on stderr
+PKGS_FAKE_SNAPSHOT_ID  id printed by `pkgs snapshot --json` (default 20260923T154012-fake)
+PKGS_FAKE_FAIL         exit with this code after writing "fake failure" to stderr, any argv
+PKGS_FAKE_LOG          append argv (space-joined) to this file on every invocation
+PKGS_FAKE_DELAY        seconds to sleep after each replayed line (progressive-load tests)
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+FIXTURES = Path(__file__).resolve().parent.parent
+
+
+def fixture(env_name: str, default: str) -> Path:
+    value = os.environ.get(env_name, default)
+    return Path(value) if "/" in value else FIXTURES / value
+
+
+def main(argv: list[str]) -> int:
+    env = os.environ
+    if env.get("PKGS_FAKE_LOG"):
+        with open(env["PKGS_FAKE_LOG"], "a", encoding="utf-8") as fh:
+            fh.write(" ".join(argv) + "\n")
+    if env.get("PKGS_FAKE_FAIL"):
+        sys.stderr.write("fake failure\n")
+        return int(env["PKGS_FAKE_FAIL"])
+    if argv[:1] == ["--version"]:
+        print("pkgs 0.1.0")
+        return 0
+    if argv[:1] == ["diff"]:
+        if env.get("PKGS_FAKE_NO_SNAPSHOT") == "1":
+            sys.stderr.write("no snapshot yet\n")
+            return 3
+        sys.stdout.write(fixture("PKGS_FAKE_DIFF", "diff-full.json").read_text(encoding="utf-8"))
+        return 0
+    if argv[:1] == ["snapshot"]:
+        sid = env.get("PKGS_FAKE_SNAPSHOT_ID", "20260923T154012-fake")
+        count = len(json.loads(fixture("PKGS_FAKE_CACHE", "envelope-full.json").read_text(encoding="utf-8"))["packages"])
+        print(json.dumps({"schema": 1, "id": sid, "path": f"/tmp/fake-snapshots/{sid}.json", "packages": count}))
+        return 0
+    if "--cached" in argv:
+        sys.stdout.write(fixture("PKGS_FAKE_CACHE", "envelope-full.json").read_text(encoding="utf-8"))
+        return 0
+    if "--jsonl" in argv:
+        path = fixture("PKGS_FAKE_FIXTURE", "jsonl-full.txt")
+        delay = float(env.get("PKGS_FAKE_DELAY", "0"))
+        code = 9
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+                if delay:
+                    time.sleep(delay)
+                try:
+                    d = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(d, dict) and d.get("event") == "end":
+                    code = int(d.get("exit", 0))
+        return code
+    sys.stderr.write(f"fake pkgs: unsupported argv {argv!r}\n")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

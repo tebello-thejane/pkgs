@@ -1,0 +1,117 @@
+{
+  "schema": 1,
+  "generated_at": "2026-09-23T18:21:41+02:00",
+  "host": "DELL-LP-TTENEW",
+  "pkgs_version": "0.1.0",
+  "sources": [
+    {
+      "id": "apt",
+      "label": "APT",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 416,
+      "error": null
+    },
+    {
+      "id": "snap",
+      "label": "Snap",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 187,
+      "error": null
+    },
+    {
+      "id": "flatpak",
+      "label": "Flatpak",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 52,
+      "error": null
+    },
+    {
+      "id": "brew",
+      "label": "Homebrew",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 846,
+      "error": null
+    },
+    {
+      "id": "cargo",
+      "label": "Cargo",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 9,
+      "error": null
+    },
+    {
+      "id": "uv",
+      "label": "uv tool",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 28,
+      "error": null
+    },
+    {
+      "id": "npm",
+      "label": "npm -g",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 1320,
+      "error": null
+    },
+    {
+      "id": "pnpm",
+      "label": "pnpm -g",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 860,
+      "error": null
+    },
+    {
+      "id": "go",
+      "label": "Go",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 11,
+      "error": null
+    },
+    {
+      "id": "pipx",
+      "label": "pipx",
+      "available": false,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 0,
+      "error": null
+    },
+    {
+      "id": "webi",
+      "label": "webi",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 7,
+      "error": null
+    },
+    {
+      "id": "loose",
+      "label": "Loose files",
+      "available": true,
+      "enabled": true,
+      "count": 0,
+      "duration_ms": 1,
+      "error": null
+    }
+  ],
+  "packages": []
+}
