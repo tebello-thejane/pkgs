@@ -3,5 +3,158 @@
 # requires-python = ">=3.11"
 # dependencies = ["textual"]
 # ///
-"""pkgs-tui placeholder; real implementation arrives in Task 2."""
+"""pkgs-tui: full-screen browser over the pkgs inventory. Behaviour: ../SPEC-tui.md.
+
+Data comes only from `pkgs --jsonl` (live) and $XDG_CACHE_HOME/pkgs/last.json (cache).
+Action keys copy manager commands to the clipboard. Nothing is ever executed.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from rich.text import Text
+from textual import events, work
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical
+from textual.message import Message
+from textual.screen import ModalScreen
+from textual.widgets import DataTable, Input, Label, ListItem, ListView, Static
+from textual.widgets.data_table import RowDoesNotExist
+
 __version__ = "0.1.0"
+SCHEMA = 1
+
+# ───────────────────────── glyphs and pure helpers ─────────────────────────
+
+
+@dataclass(frozen=True)
+class Glyphs:
+    ellipsis: str
+    dash: str
+    pending: str
+    done: str
+    error: str
+    unavailable: str
+    checked: str
+    unchecked: str
+
+
+UNICODE_GLYPHS = Glyphs("…", "–", "◌", "●", "✗", "–", "[x]", "[ ]")
+ASCII_GLYPHS = Glyphs("...", "-", "o", "*", "x", "-", "[x]", "[ ]")
+
+
+def relative_time(when: datetime | None, now: datetime, glyphs: Glyphs = UNICODE_GLYPHS) -> str:
+    if when is None:
+        return glyphs.dash
+    secs = int((now - when).total_seconds())
+    if secs < 60:
+        return "just now"
+    minutes = secs // 60
+    if minutes < 60:
+        return f"{minutes}m ago"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours}h ago"
+    days = hours // 24
+    if days < 30:
+        return f"{days}d ago"
+    if days < 365:
+        return f"{days // 30}mo ago"
+    return f"{days // 365}y ago"
+
+
+def absolute_time(when: datetime | None, glyphs: Glyphs) -> str:
+    return glyphs.dash if when is None else when.strftime("%d %b %Y %H:%M")
+
+
+def abbreviate_path(path: str | None, width: int, home: str, ellipsis: str = "…") -> str:
+    if path is None:
+        return "–" if ellipsis == "…" else "-"
+    shown = path
+    if home and (path == home or path.startswith(home.rstrip("/") + "/")):
+        shown = "~" + path[len(home.rstrip("/")):]
+    if width <= 0 or len(shown) <= width:
+        return shown
+    keep = width - len(ellipsis)
+    return ellipsis if keep <= 0 else ellipsis + shown[-keep:]
+
+
+RECENT_WINDOWS = ("1h", "24h", "7d", "30d", "all")
+
+
+def parse_since(s: str) -> timedelta | None:
+    if s == "all":
+        return None
+    match = re.fullmatch(r"(\d+)([hdw])", s)
+    if not match:
+        raise ValueError(f"bad window {s!r}; use one of {', '.join(RECENT_WINDOWS)}")
+    n, unit = int(match.group(1)), match.group(2)
+    if unit == "h":
+        return timedelta(hours=n)
+    return timedelta(days=n * (7 if unit == "w" else 1))
+
+
+RANK_EXACT, RANK_PREFIX, RANK_SUBSTRING, RANK_SUBSEQUENCE = 0, 1, 2, 3
+
+
+def _rank_one(q: str, candidate: str) -> int | None:
+    s = candidate.lower()
+    if s == q:
+        return RANK_EXACT
+    if s.startswith(q):
+        return RANK_PREFIX
+    if q in s:
+        return RANK_SUBSTRING
+    it = iter(s)
+    if all(ch in it for ch in q):
+        return RANK_SUBSEQUENCE
+    return None
+
+
+def fuzzy_rank(query: str, candidates: Iterable[str]) -> int | None:
+    q = query.strip().lower()
+    if not q:
+        return RANK_EXACT
+    ranks = [r for r in (_rank_one(q, c) for c in candidates) if r is not None]
+    return min(ranks) if ranks else None
+
+
+def version_tuple(v: str) -> tuple:
+    parts = [p for p in re.split(r"[^0-9A-Za-z]+", v.strip()) if p]
+    return tuple((0, int(p)) if p.isdigit() else (1, p.lower()) for p in parts)
+
+
+SORT_MODES = ("name", "installed", "source", "version")
+
+
+def next_sort(mode: str) -> str:
+    return SORT_MODES[(SORT_MODES.index(mode) + 1) % len(SORT_MODES)]
+
+
+def sort_key(mode: str) -> Callable[[Any], tuple]:
+    def by_name(p: Any) -> tuple:
+        return (p.name.lower(), p.source)
+
+    if mode == "name":
+        return by_name
+    if mode == "installed":
+        return lambda p: (p.installed_at is None, -(p.installed_at.timestamp()) if p.installed_at else 0.0, by_name(p))
+    if mode == "source":
+        return lambda p: (p.source, by_name(p))
+    if mode == "version":
+        return lambda p: (p.version is None, version_tuple(p.version or ""), by_name(p))
+    raise ValueError(f"unknown sort mode {mode!r}")
