@@ -158,3 +158,191 @@ def sort_key(mode: str) -> Callable[[Any], tuple]:
     if mode == "version":
         return lambda p: (p.version is None, version_tuple(p.version or ""), by_name(p))
     raise ValueError(f"unknown sort mode {mode!r}")
+
+
+# ───────────────────────── data model (SPEC-pkgs §6) ─────────────────────────
+
+
+def parse_iso(s: str | None) -> datetime | None:
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+@dataclass(frozen=True)
+class Package:
+    name: str
+    source: str
+    version: str | None = None
+    scope: str = "user"
+    path: str | None = None
+    bins: tuple[str, ...] = ()
+    installed_at: datetime | None = None
+    installed_at_basis: str = "unknown"
+    requested: bool = True
+    origin: str | None = None
+    commands: dict[str, str] = field(default_factory=dict, compare=False)
+    extra: dict[str, Any] = field(default_factory=dict, compare=False)
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.source, self.name)
+
+    @classmethod
+    def from_dict(cls, d: Mapping[str, Any]) -> "Package":
+        return cls(
+            name=str(d["name"]),
+            source=str(d["source"]),
+            version=d.get("version"),
+            scope=d.get("scope") or "user",
+            path=d.get("path"),
+            bins=tuple(d.get("bins") or ()),
+            installed_at=parse_iso(d.get("installed_at")),
+            installed_at_basis=d.get("installed_at_basis") or "unknown",
+            requested=bool(d.get("requested", True)),
+            origin=d.get("origin"),
+            commands={k: v for k, v in (d.get("commands") or {}).items() if isinstance(v, str)},
+            extra=dict(d.get("extra") or {}),
+        )
+
+
+@dataclass
+class Source:
+    id: str
+    label: str
+    available: bool = True
+    enabled: bool = True
+    count: int | None = None
+    duration_ms: int | None = None
+    error: str | None = None
+    reported: bool = False
+
+    @classmethod
+    def from_dict(cls, d: Mapping[str, Any]) -> "Source":
+        return cls(
+            id=str(d["id"]), label=str(d.get("label") or d["id"]),
+            available=bool(d.get("available", True)), enabled=bool(d.get("enabled", True)),
+            count=d.get("count"), duration_ms=d.get("duration_ms"), error=d.get("error"),
+        )
+
+    def state(self) -> str:
+        if not self.available:
+            return "unavailable"
+        if self.error:
+            return "error"
+        return "done" if self.reported else "pending"
+
+
+@dataclass
+class StartEvent:
+    schema: int
+    generated_at: str | None
+    sources: list[Source]
+
+
+@dataclass
+class SourceEvent:
+    source: Source
+    packages: list[Package]
+
+
+@dataclass
+class EndEvent:
+    exit: int
+
+
+@dataclass
+class MalformedLine:
+    line: str
+
+
+@dataclass
+class RunFailed:
+    exit: int
+    stderr: str
+
+
+@dataclass
+class NotFound:
+    hint: str
+
+
+Event = StartEvent | SourceEvent | EndEvent | MalformedLine | RunFailed | NotFound
+
+
+def parse_event(line: str) -> Event:
+    try:
+        d = json.loads(line)
+    except json.JSONDecodeError:
+        return MalformedLine(line)
+    if not isinstance(d, dict):
+        return MalformedLine(line)
+    kind = d.get("event")
+    try:
+        if kind == "start":
+            return StartEvent(int(d["schema"]), d.get("generated_at"), [Source.from_dict(s) for s in d["sources"]])
+        if kind == "source":
+            src = Source.from_dict(d["source"])
+            src.reported = True
+            return SourceEvent(src, [Package.from_dict(p) for p in d["packages"]])
+        if kind == "end":
+            return EndEvent(int(d["exit"]))
+    except (KeyError, TypeError, ValueError):
+        pass
+    return MalformedLine(line)
+
+
+class SchemaMismatch(Exception):
+    def __init__(self, schema: Any) -> None:
+        super().__init__(f"pkgs schema {schema}, this TUI speaks {SCHEMA}")
+        self.schema = schema
+
+
+class Inventory:
+    """Rows keyed by (source, name); knows which sources the live run has confirmed."""
+
+    def __init__(self) -> None:
+        self.sources: dict[str, Source] = {}
+        self.packages: dict[tuple[str, str], Package] = {}
+        self.generated_at: datetime | None = None
+        self.from_cache = False
+
+    def load_envelope(self, env: Mapping[str, Any]) -> None:
+        if env.get("schema") != SCHEMA:
+            raise SchemaMismatch(env.get("schema"))
+        self.sources = {s["id"]: Source.from_dict(s) for s in env.get("sources", [])}
+        self.packages = {p.key: p for p in (Package.from_dict(d) for d in env.get("packages", []))}
+        self.generated_at = parse_iso(env.get("generated_at"))
+        self.from_cache = True
+
+    def apply_start(self, ev: StartEvent) -> None:
+        if ev.schema != SCHEMA:
+            raise SchemaMismatch(ev.schema)
+        fresh: dict[str, Source] = {}
+        for s in ev.sources:
+            old = self.sources.get(s.id)
+            if old is not None:
+                s.count = old.count
+            fresh[s.id] = s
+        self.sources = fresh
+        self.packages = {k: p for k, p in self.packages.items() if k[0] in fresh}
+
+    def apply_source(self, ev: SourceEvent) -> None:
+        self.packages = {k: p for k, p in self.packages.items() if k[0] != ev.source.id}
+        for p in ev.packages:
+            self.packages[p.key] = p
+        self.sources[ev.source.id] = ev.source
+
+    def finish_live(self, generated_at: datetime) -> None:
+        self.from_cache = False
+        self.generated_at = generated_at
+
+    def rows(self) -> list[Package]:
+        return list(self.packages.values())
+
+    def is_confirmed(self, pkg: Package) -> bool:
+        s = self.sources.get(pkg.source)
+        return bool(s and s.reported)
