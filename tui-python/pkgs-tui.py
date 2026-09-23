@@ -346,3 +346,118 @@ class Inventory:
     def is_confirmed(self, pkg: Package) -> bool:
         s = self.sources.get(pkg.source)
         return bool(s and s.reported)
+
+
+# ───────────────────────── process layer (SPEC-tui §4) ─────────────────────────
+
+
+class PkgsNotFound(Exception):
+    pass
+
+
+class NoSnapshot(Exception):
+    pass
+
+
+class PkgsFailed(Exception):
+    def __init__(self, exit_code: int, stderr: str) -> None:
+        super().__init__(f"pkgs exited {exit_code}: {stderr}")
+        self.exit = exit_code
+        self.stderr = stderr
+
+
+def _first_line(text: str, fallback: str) -> str:
+    lines = [l for l in text.strip().splitlines() if l.strip()]
+    return lines[0].strip() if lines else fallback
+
+
+def find_pkgs_bin(explicit: str | None, env: Mapping[str, str], which: Callable[[str], str | None] = shutil.which) -> str:
+    candidate = explicit or env.get("PKGS_BIN") or "pkgs"
+    if "/" in candidate:
+        found = candidate if os.access(candidate, os.X_OK) else None
+    else:
+        found = which(candidate)
+    if found is None:
+        raise PkgsNotFound(candidate)
+    return found
+
+
+@dataclass
+class DiffResult:
+    baseline_id: str | None
+    added: list[Package]
+    removed: list[Package]
+    changed: list[tuple[Package, Package]]
+
+
+class PkgsRunner:
+    def __init__(self, pkgs_bin: str, env: Mapping[str, str] | None = None) -> None:
+        self.pkgs_bin = pkgs_bin
+        self.env = dict(env) if env is not None else None
+
+    def stream(self) -> Iterator[Event]:
+        try:
+            proc = subprocess.Popen([self.pkgs_bin, "--jsonl"], stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, text=True, env=self.env)
+        except (FileNotFoundError, PermissionError):
+            yield NotFound(self.pkgs_bin)
+            return
+        assert proc.stdout is not None and proc.stderr is not None
+        ended = False
+        for raw in proc.stdout:
+            line = raw.rstrip("\n")
+            if not line.strip():
+                continue
+            ev = parse_event(line)
+            yield ev
+            if isinstance(ev, EndEvent):
+                ended = True
+            if isinstance(ev, MalformedLine):
+                proc.kill()
+                proc.wait()
+                return
+        stderr = proc.stderr.read()
+        code = proc.wait()
+        if not ended:
+            yield RunFailed(code, _first_line(stderr, f"pkgs exited {code} without an end event"))
+
+    def _run(self, *args: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run([self.pkgs_bin, *args], capture_output=True, text=True, env=self.env)
+        except (FileNotFoundError, PermissionError) as e:
+            raise PkgsFailed(127, str(e)) from e
+
+    def run_diff(self) -> DiffResult:
+        proc = self._run("diff", "--json")
+        if proc.returncode == 3:
+            raise NoSnapshot(_first_line(proc.stderr, "no snapshot"))
+        if proc.returncode != 0:
+            raise PkgsFailed(proc.returncode, _first_line(proc.stderr, f"exit {proc.returncode}"))
+        d = json.loads(proc.stdout)
+        if d.get("schema") != SCHEMA:
+            raise SchemaMismatch(d.get("schema"))
+        baseline = d.get("baseline")
+        return DiffResult(
+            baseline_id=str(baseline) if isinstance(baseline, str) else None,
+            added=[Package.from_dict(p) for p in d.get("added", [])],
+            removed=[Package.from_dict(p) for p in d.get("removed", [])],
+            changed=[(Package.from_dict(c["before"]), Package.from_dict(c["after"])) for c in d.get("changed", [])],
+        )
+
+    def run_snapshot(self) -> str:
+        proc = self._run("snapshot", "--json")
+        if proc.returncode != 0:
+            raise PkgsFailed(proc.returncode, _first_line(proc.stderr, f"exit {proc.returncode}"))
+        return str(json.loads(proc.stdout)["id"])
+
+
+def cache_path(env: Mapping[str, str]) -> Path:
+    base = env.get("XDG_CACHE_HOME") or os.path.join(env.get("HOME", os.path.expanduser("~")), ".cache")
+    return Path(base) / "pkgs" / "last.json"
+
+
+def load_cache(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8") as fh:
+        return json.load(fh)
