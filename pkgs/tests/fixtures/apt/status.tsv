@@ -1,0 +1,5 @@
+accountsservice	22.07.5-2ubuntu1.4	amd64	config-files
+curl	8.5.0-2ubuntu10.13	amd64	installed
+git	1:2.55.0-0ppa1~ubuntu24.04.2	amd64	installed
+jq	1.7.1-3ubuntu0.24.04.2	amd64	installed
+libc6	2.39-0ubuntu8.9	amd64	installed

@@ -372,6 +372,222 @@ def run_adapters(
     return sources, packages
 
 
+# ── apt ──────────────────────────────────────────────────────────────────────
+
+BIN_DIRS = frozenset({"/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/usr/games"})
+DPKG_INFO = "/var/lib/dpkg/info"
+
+
+@register
+class AptAdapter(Adapter):
+    id, label, scope = "apt", "APT", "system"
+
+    def available(self) -> bool:
+        return os.path.exists("/var/lib/dpkg/status") and shutil.which("dpkg-query") is not None
+
+    def collect(self) -> dict[str, Any]:
+        manual = self.run("apt-mark", "showmanual").split()
+        status = self.run("dpkg-query", "-W", "-f=${Package}\t${Version}\t${Architecture}\t${db:Status-Status}\n")
+        lists: dict[str, list | None] = {}
+        for line in status.splitlines():
+            parts = line.split("\t")
+            if len(parts) != 4 or parts[3] != "installed":
+                continue
+            name, _, arch, _ = parts
+            if not self.ctx.all_apt and name not in manual:
+                continue
+            for fn in (f"{name}.list", f"{name}:{arch}.list"):
+                p = os.path.join(DPKG_INFO, fn)
+                try:
+                    st = os.stat(p)
+                    with open(p, encoding="utf-8", errors="replace") as fh:
+                        lists[name] = [st.st_mtime, fh.read(), p]
+                    break
+                except OSError:
+                    continue
+            else:
+                lists[name] = None
+        return {"manual": manual, "status": status, "lists": lists}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        manual = set(raw["manual"])
+        out: list[Package] = []
+        for line in raw["status"].splitlines():
+            parts = line.split("\t")
+            if len(parts) != 4:
+                raise AdapterError(f"dpkg-query: unexpected line {line!r}")
+            name, version, arch, status = parts
+            if status != "installed":
+                continue
+            requested = name in manual
+            if not requested and not self.ctx.all_apt:
+                continue
+            entry = raw["lists"].get(name)
+            bins: list[str] = []
+            path: str | None = None
+            installed_at, basis = None, "unknown"
+            if entry:
+                mtime, text, lpath = entry
+                for f in text.splitlines():
+                    if os.path.dirname(f) in BIN_DIRS:
+                        bins.append(os.path.basename(f))
+                        path = path or f
+                installed_at, basis = iso_from_epoch(mtime), f"mtime:{lpath}"
+            out.append(Package(
+                name=name, version=version, source=self.id, scope=self.scope, path=path, bins=bins,
+                installed_at=installed_at, installed_at_basis=basis, requested=requested, origin=None,
+                commands=self.cmds(remove=f"sudo apt remove {name}",
+                                   upgrade=f"sudo apt install --only-upgrade {name}",
+                                   info=f"apt show {name}"),
+                extra={"arch": arch},
+            ))
+        return out
+
+
+# ── snap ─────────────────────────────────────────────────────────────────────
+
+SNAP_SYSTEM = frozenset({"core", "core18", "core20", "core22", "core24", "snapd", "bare"})
+SNAP_SYSTEM_RE = re.compile(r"^(gtk-common-themes|gnome-\d+-\d+|kf\d+-.*|mesa-.*)$")
+
+
+def fixed_columns(header: str) -> list[tuple[str, int, int | None]]:
+    """Column (name, start, end) triples from a whitespace-aligned header line."""
+    starts = [(m.group(), m.start()) for m in re.finditer(r"\S+", header)]
+    cols: list[tuple[str, int, int | None]] = []
+    for i, (name, start) in enumerate(starts):
+        end = starts[i + 1][1] if i + 1 < len(starts) else None
+        cols.append((name, start, end))
+    return cols
+
+
+def split_fixed(line: str, cols: list[tuple[str, int, int | None]]) -> dict[str, str]:
+    return {name: line[start:end].strip() for name, start, end in cols}
+
+
+@register
+class SnapAdapter(Adapter):
+    id, label, scope = "snap", "Snap", "system"
+
+    def available(self) -> bool:
+        return shutil.which("snap") is not None and os.path.isdir("/snap/bin")
+
+    def collect(self) -> dict[str, Any]:
+        listing = self.run("snap", "list", "--color=never", "--unicode=never")
+        names = [ln.split()[0] for ln in listing.splitlines()[1:] if ln.strip()]
+        mtimes: dict[str, float | None] = {}
+        for n in names:
+            try:
+                mtimes[n] = os.lstat(f"/snap/{n}/current").st_mtime
+            except OSError:
+                mtimes[n] = None
+        try:
+            snap_bin = sorted(os.listdir("/snap/bin"))
+        except OSError:
+            snap_bin = []
+        return {"list": listing, "current_mtimes": mtimes, "snap_bin": snap_bin}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        lines = [ln for ln in raw["list"].splitlines() if ln.strip()]
+        if not lines or lines[0].startswith("No snaps"):
+            return []
+        cols = fixed_columns(lines[0])
+        names = {c[0] for c in cols}
+        if not {"Name", "Version", "Rev", "Tracking", "Publisher", "Notes"} <= names:
+            raise AdapterError(f"snap list: unexpected header {lines[0]!r}")
+        seen: set[str] = set()
+        out: list[Package] = []
+        for ln in lines[1:]:
+            row = split_fixed(ln, cols)
+            name = row["Name"]
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            notes = row["Notes"]
+            requested = "base" not in notes.split(",") and name not in SNAP_SYSTEM and not SNAP_SYSTEM_RE.match(name)
+            bins = [b for b in raw["snap_bin"] if b == name or b.startswith(name + ".")]
+            mtime = raw["current_mtimes"].get(name)
+            installed_at, basis = (iso_from_epoch(mtime), f"mtime:/snap/{name}/current") if mtime else (None, "unknown")
+            out.append(Package(
+                name=name, version=row["Version"] or None, source=self.id, scope=self.scope,
+                path=f"/snap/bin/{bins[0]}" if bins else f"/snap/{name}/current", bins=bins,
+                installed_at=installed_at, installed_at_basis=basis, requested=requested,
+                origin=row["Tracking"] or None,
+                commands=self.cmds(remove=f"sudo snap remove {name}", upgrade=f"sudo snap refresh {name}",
+                                   info=f"snap info {name}"),
+                extra={"rev": row["Rev"], "publisher": row["Publisher"], "notes": notes},
+            ))
+        return out
+
+
+# ── flatpak ──────────────────────────────────────────────────────────────────
+
+FLATPAK_ROOTS = {"system": "/var/lib/flatpak", "user": os.path.join(HOME, ".local/share/flatpak")}
+
+
+@register
+class FlatpakAdapter(Adapter):
+    id, label, scope = "flatpak", "Flatpak", "system"
+
+    def available(self) -> bool:
+        return shutil.which("flatpak") is not None
+
+    def collect(self) -> dict[str, Any]:
+        listing = self.run("flatpak", "list", "--columns=application,version,origin,installation,ref")
+        apps = self.run("flatpak", "list", "--app", "--columns=application").split()
+        mtimes: dict[str, float | None] = {}
+        for ln in listing.splitlines():
+            parts = ln.split("\t")
+            if len(parts) != 5:
+                continue
+            app, _, _, inst, ref = parts
+            root = FLATPAK_ROOTS.get(inst, FLATPAK_ROOTS["system"])
+            kind = "app" if app in apps else "runtime"
+            try:
+                mtimes[f"{inst}/{app}"] = os.stat(f"{root}/{kind}/{app}/current").st_mtime
+            except OSError:
+                mtimes[f"{inst}/{app}"] = None
+        exports: list[str] = []
+        for root in FLATPAK_ROOTS.values():
+            try:
+                exports.extend(os.listdir(f"{root}/exports/bin"))
+            except OSError:
+                pass
+        return {"list": listing, "apps": apps, "current_mtimes": mtimes, "exports": exports,
+                "system_writable": os.access(FLATPAK_ROOTS["system"], os.W_OK)}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        apps = set(raw["apps"])
+        exports = set(raw["exports"])
+        seen: set[tuple[str, str]] = set()
+        out: list[Package] = []
+        for ln in raw["list"].splitlines():
+            if not ln.strip():
+                continue
+            parts = ln.split("\t")
+            if len(parts) != 5:
+                raise AdapterError(f"flatpak list: expected 5 columns, got {len(parts)}: {ln!r}")
+            app, version, origin, inst, ref = parts
+            if (app, inst) in seen:
+                continue
+            seen.add((app, inst))
+            scope = "system" if inst == "system" else "user"
+            sudo = "sudo " if scope == "system" and not raw["system_writable"] else ""
+            root = FLATPAK_ROOTS.get(inst, FLATPAK_ROOTS["system"])
+            bins = [app] if app in exports and app in apps else []
+            mtime = raw["current_mtimes"].get(f"{inst}/{app}")
+            kind = "app" if app in apps else "runtime"
+            installed_at, basis = (iso_from_epoch(mtime), f"mtime:{root}/{kind}/{app}/current") if mtime else (None, "unknown")
+            out.append(Package(
+                name=app, version=version or None, source=self.id, scope=scope,
+                path=f"{root}/exports/bin/{app}" if bins else f"{root}/{kind}/{app}/current", bins=bins,
+                installed_at=installed_at, installed_at_basis=basis, requested=app in apps, origin=origin or None,
+                commands=self.cmds(remove=f"{sudo}flatpak uninstall {app}", upgrade=f"{sudo}flatpak update {app}",
+                                   info=f"flatpak info {app}"),
+                extra={"ref": ref, "installation": inst},
+            ))
+        return out
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
 
