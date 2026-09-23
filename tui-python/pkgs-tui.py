@@ -708,9 +708,25 @@ class PkgsTuiApp(App[None]):
     #confirm { width: 40; border: round $warning; padding: 1 2; background: $surface; }
     """
     BINDINGS = [
+        Binding("S", "toggle_sidebar", "Sidebar"),
+        Binding("a", "enable_all_sources", "All sources", show=False),
+        Binding("tab", "focus_toggle", "Sidebar/table", show=False, priority=True),
         Binding("r", "refresh", "Refresh"),
         Binding("q", "quit", "Quit"),
     ]
+
+    async def on_key(self, event: events.Key) -> None:
+        if event.key in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
+            await self._toggle_nth(int(event.key))
+            event.stop()
+        elif event.key == "escape":
+            try:
+                sidebar = self.query_one("#sources", SourcesSidebar)
+            except Exception:
+                return
+            if self.focused is sidebar:
+                self.action_focus_table()
+                event.stop()
 
     def __init__(self, runner: PkgsRunner | None, clipboard: Any, options: Options | None = None,
                  env: Mapping[str, str] | None = None, now: Callable[[], datetime] | None = None,
@@ -903,6 +919,7 @@ class PkgsTuiApp(App[None]):
 
     async def _render_sidebar(self) -> None:
         sb = self.query_one("#sources", SourcesSidebar)
+        previous_index = sb.index
         for sid in self.inventory.sources:
             src = self.inventory.sources[sid]
             row_id = f"src-{sid}"
@@ -916,8 +933,24 @@ class PkgsTuiApp(App[None]):
             except Exception:
                 item = None
             if item is not None:
-                await sb.remove_children([item])
-            await sb.append(ListItem(Static(text), id=row_id))
+                static = item.query(Static).first()
+                if static is not None:
+                    static.update(Text(text, no_wrap=True))
+                else:
+                    await sb.remove_children([item])
+                    await sb.append(ListItem(Static(self._sidebar_renderable(text)), id=row_id))
+            else:
+                await sb.append(ListItem(Static(self._sidebar_renderable(text)), id=row_id))
+        ids_present = {f"src-{sid}" for sid in self.inventory.sources}
+        for child in list(sb.children):
+            if child.id not in ids_present:
+                await sb.remove_children([child])
+        if previous_index is not None and 0 <= previous_index < len(sb.children):
+            sb.index = previous_index
+
+    def _sidebar_renderable(self, text: str) -> Text:
+        # Plain Text — no markup interpretation so [x]/[ ] render literally.
+        return Text(text, no_wrap=True)
 
     async def _render_table(self) -> None:
         tbl = self.query_one("#table", DataTable)
@@ -1012,3 +1045,49 @@ class PkgsTuiApp(App[None]):
 
     def action_quit(self) -> None:
         self.exit(return_code=4 if self.not_found_hint is not None else 0)
+
+    def action_focus_sidebar(self) -> None:
+        sidebar = self.query_one("#sources", SourcesSidebar)
+        if sidebar.display:
+            sidebar.focus()
+
+    def action_focus_table(self) -> None:
+        self.query_one("#table", DataTable).focus()
+
+    def action_focus_toggle(self) -> None:
+        try:
+            sidebar = self.query_one("#sources", SourcesSidebar)
+        except Exception:
+            return
+        if self.focused is sidebar:
+            self.action_focus_table()
+        else:
+            self.action_focus_sidebar()
+
+    def _save_state(self) -> None:
+        try:
+            save_state(self.state_file, self.state)
+        except OSError:
+            pass
+
+    async def _toggle(self, source_id: str) -> None:
+        self.enabled[source_id] = not self.enabled.get(source_id, True)
+        await self.refresh_all()
+
+    async def _toggle_nth(self, n: int) -> None:
+        ids = list(self.inventory.sources)
+        if 1 <= n <= len(ids):
+            await self._toggle(ids[n - 1])
+
+    async def on_source_toggled(self, message: SourceToggled) -> None:
+        await self._toggle(message.source_id)
+
+    async def action_enable_all_sources(self) -> None:
+        for sid in self.enabled:
+            self.enabled[sid] = True
+        await self.refresh_all()
+
+    def action_toggle_sidebar(self) -> None:
+        self.state.sidebar = not self.state.sidebar
+        self._save_state()
+        self._apply_layout()

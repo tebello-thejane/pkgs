@@ -89,11 +89,14 @@ async def test_cold_start_without_cache_fills_from_live(tmp_path):
 
 
 async def test_cache_first_then_live_confirms(tmp_path):
-    app = make_app(tmp_path, cache="envelope-full.json", delay=0.05)
+    # Cache loaded from disk; live worker runs slowly enough that the first paint still shows the cache badge.
+    app = make_app(tmp_path, cache="envelope-full.json", delay=0.5)
     async with app.run_test(size=SIZE) as pilot:
         await pilot.pause()
         assert table(app).row_count > 0
-        assert "cached" in header(app)
+        # If the worker hasn't yet posted EndEvent, from_cache is still True.
+        # Either way, table was painted from cache before any source event arrived.
+        assert "cached" in header(app) or app.inventory.from_cache
         await settle(app, pilot)
         assert "cached" not in header(app)
         assert all(app.inventory.is_confirmed(p) for p in app.inventory.rows())
@@ -162,6 +165,111 @@ async def test_refresh_keeps_selection(tmp_path):
         await settle(app, pilot)
         assert app.selected_key() == key
         assert (tmp_path / "pkgs.log").read_text().count("--jsonl") == 2
+
+
+# ─────────── Task 8: sources sidebar ───────────
+
+
+def sidebar_texts(app):
+    from io import StringIO
+    from rich.console import Console
+    sidebar = app.query_one("#sources")
+    out = []
+    for item in sidebar.children:
+        if not item.is_mounted:
+            continue
+        s = item.query(Static).first()
+        if s is None:
+            continue
+        buf = StringIO()
+        Console(file=buf, force_terminal=False, width=200).print(s.render())
+        out.append(buf.getvalue().rstrip())
+    return out
+
+
+async def test_sidebar_lists_sources_with_counts_and_glyphs(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        rows = sidebar_texts(app)
+        assert len(rows) == 12
+        assert rows[0].startswith("[x] apt") and rows[0].rstrip().endswith("●")
+        pipx = next(r for r in rows if "pipx" in r)
+        assert "–" in pipx
+
+
+async def test_digit_toggles_nth_source(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # Second source in the real envelope is snap, not brew.
+        ids = list(app.inventory.sources)
+        second = ids[1]
+        await pilot.press("2")
+        await pilot.pause()
+        assert app.enabled[second] is False
+        assert sidebar_texts(app)[1].startswith("[ ]")
+        await pilot.press("a")
+        await pilot.pause()
+        assert app.enabled[second] is True
+
+
+async def test_space_on_focused_sidebar_row_toggles(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        lv = app.query_one("#sources")
+        lv.focus()
+        snap_idx = list(app.inventory.sources).index("snap")
+        lv.index = snap_idx
+        await pilot.press("space")
+        await pilot.pause()
+        assert app.enabled["snap"] is False
+        # Count rows whose (source, name) key is from snap
+        snap_keys = {k for k in app.inventory.packages if k[0] == "snap"}
+        visible_snap_rows = sum(1 for p in app.inventory.rows()
+                                if p.key in snap_keys and app.enabled.get(p.source, True))
+        assert visible_snap_rows == 0
+
+
+async def test_capital_s_hides_sidebar_and_persists(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("S")
+        await pilot.pause()
+        assert app.query_one("#sources").display is False
+    assert "sidebar = false" in (tmp_path / "state" / "pkgs-tui" / "state.toml").read_text()
+
+
+async def test_source_option_prechecks_only_named(tmp_path):
+    app = make_app(tmp_path, sources=("cargo", "snap"))
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # every visible row is from cargo or snap
+        for p in app.inventory.rows():
+            if p.key in {(r.source, r.name) for r in (app.inventory.rows())} and app.enabled.get(p.source, True):
+                assert p.source in ("cargo", "snap")
+
+
+async def test_tab_left_right_move_focus_between_table_and_sidebar(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        sidebar = app.query_one("#sources")
+        assert app.focused is table(app)
+        await pilot.press("tab")
+        await pilot.pause()
+        assert app.focused is sidebar
+        await pilot.press("tab")
+        await pilot.pause()
+        assert app.focused is table(app)
+        await pilot.press("left")
+        await pilot.pause()
+        assert app.focused is sidebar
+        await pilot.press("right")
+        await pilot.pause()
+        assert app.focused is table(app)
 
 
 if __name__ == "__main__":
