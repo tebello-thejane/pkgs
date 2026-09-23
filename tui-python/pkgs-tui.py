@@ -461,3 +461,81 @@ def load_cache(path: Path) -> dict | None:
         return None
     with path.open(encoding="utf-8") as fh:
         return json.load(fh)
+
+
+# ───────────────────────── clipboard (SPEC-tui §8) ─────────────────────────
+
+CLIP_EXE = "/mnt/c/Windows/System32/clip.exe"
+WSL_INTEROP_FILE = "/proc/sys/fs/binfmt_misc/WSLInterop"
+
+
+@dataclass
+class ProcessClipboard:
+    name: str
+    argv: list[str]
+
+    def copy(self, text: str) -> None:
+        subprocess.run(self.argv, input=text.rstrip("\n").encode("utf-8"), check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+@dataclass
+class Osc52Clipboard:
+    write: Callable[[str], None]
+    name: str = "osc52"
+
+    def copy(self, text: str) -> None:
+        payload = base64.b64encode(text.rstrip("\n").encode("utf-8")).decode("ascii")
+        self.write(f"\x1b]52;c;{payload}\x07")
+
+
+class RecordingClipboard:
+    name = "recording"
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+
+    def copy(self, text: str) -> None:
+        self.texts.append(text)
+
+
+def _stdout_write(s: str) -> None:
+    sys.__stdout__.write(s)
+    sys.__stdout__.flush()
+
+
+def _x_clipboard(env: Mapping[str, str], which: Callable[[str], str | None], forced: bool = False) -> ProcessClipboard | None:
+    if not forced and not env.get("DISPLAY"):
+        return None
+    xclip = which("xclip")
+    if xclip:
+        return ProcessClipboard("x", [xclip, "-selection", "clipboard"])
+    xsel = which("xsel")
+    if xsel:
+        return ProcessClipboard("x", [xsel, "--clipboard", "--input"])
+    return None
+
+
+def choose_clipboard(env: Mapping[str, str], exists: Callable[[str], bool] = os.path.exists,
+                     which: Callable[[str], str | None] = shutil.which, force: str | None = None,
+                     write: Callable[[str], None] | None = None) -> ProcessClipboard | Osc52Clipboard:
+    write = write or _stdout_write
+    is_wsl = bool(env.get("WSL_INTEROP")) or exists(WSL_INTEROP_FILE)
+    if force is not None:
+        if force == "clip":
+            return ProcessClipboard("clip", [CLIP_EXE])
+        if force == "wl":
+            return ProcessClipboard("wl", [which("wl-copy") or "wl-copy"])
+        if force == "x":
+            return _x_clipboard(env, which, forced=True) or ProcessClipboard("x", ["xclip", "-selection", "clipboard"])
+        if force == "osc52":
+            return Osc52Clipboard(write)
+        raise ValueError(f"unknown clipboard backend {force!r}; choose from clip, wl, x, osc52")
+    if is_wsl and exists(CLIP_EXE):
+        return ProcessClipboard("clip", [CLIP_EXE])
+    if env.get("WAYLAND_DISPLAY") and which("wl-copy"):
+        return ProcessClipboard("wl", [which("wl-copy") or "wl-copy"])
+    x = _x_clipboard(env, which)
+    if x is not None:
+        return x
+    return Osc52Clipboard(write)
