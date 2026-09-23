@@ -588,6 +588,123 @@ class FlatpakAdapter(Adapter):
         return out
 
 
+# ── brew ─────────────────────────────────────────────────────────────────────
+
+
+@register
+class BrewAdapter(Adapter):
+    id, label, scope = "brew", "Homebrew", "user"
+
+    def available(self) -> bool:
+        return shutil.which("brew") is not None
+
+    def collect(self) -> dict[str, Any]:
+        info = self.run("brew", "info", "--json=v2", "--installed")
+        prefix = self.run("brew", "--prefix").strip()
+        links: dict[str, str] = {}
+        try:
+            for b in os.listdir(f"{prefix}/bin"):
+                p = f"{prefix}/bin/{b}"
+                links[p] = os.path.realpath(p)
+        except OSError:
+            pass
+        return {"info": info, "prefix": prefix, "bin_links": links}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        try:
+            data = json.loads(raw["info"])
+        except json.JSONDecodeError as e:
+            raise AdapterError(f"brew info: not JSON: {e}") from None
+        prefix = raw["prefix"]
+        out: list[Package] = []
+        for kind in ("formulae", "casks"):
+            for f in data.get(kind, []):
+                name = f["name"] if kind == "formulae" else f.get("token", f.get("name"))
+                inst = (f.get("installed") or [{}])[0]
+                version = f.get("installed") if kind == "casks" else inst.get("version")
+                cellar = f"{prefix}/Cellar/{name}/"
+                bins = sorted(os.path.basename(p) for p, real in raw["bin_links"].items() if real.startswith(cellar))
+                t = inst.get("time")
+                out.append(Package(
+                    name=name, version=version if isinstance(version, str) else None, source=self.id, scope=self.scope,
+                    path=f"{prefix}/bin/{bins[0]}" if bins else f"{prefix}/Cellar/{name}", bins=bins,
+                    installed_at=iso_from_epoch(t) if t else None, installed_at_basis="manager" if t else "unknown",
+                    requested=bool(inst.get("installed_on_request", True)), origin=f.get("tap"),
+                    commands=self.cmds(remove=f"brew uninstall {name}", upgrade=f"brew upgrade {name}", info=f"brew info {name}"),
+                    extra={"tap": f.get("tap"), "linked": f.get("linked_keg") is not None},
+                ))
+        return out
+
+
+# ── cargo ────────────────────────────────────────────────────────────────────
+
+CRATES_KEY_RE = re.compile(r"^(\S+) (\S+) \((.+)\)$")
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def cargo_home(ctx: Context) -> str:
+    return ctx.env.get("CARGO_HOME") or os.path.join(ctx.home, ".cargo")
+
+
+@register
+class CargoAdapter(Adapter):
+    id, label, scope = "cargo", "Cargo", "user"
+
+    def available(self) -> bool:
+        return os.path.exists(os.path.join(cargo_home(self.ctx), ".crates2.json"))
+
+    def collect(self) -> dict[str, Any]:
+        home = cargo_home(self.ctx)
+        with open(os.path.join(home, ".crates2.json"), encoding="utf-8") as fh:
+            text = fh.read()
+        mtimes: dict[str, float | None] = {}
+        try:
+            for v in json.loads(text).get("installs", {}).values():
+                for b in v.get("bins", []):
+                    try:
+                        mtimes[b] = os.stat(os.path.join(home, "bin", b)).st_mtime
+                    except OSError:
+                        mtimes[b] = None
+        except json.JSONDecodeError:
+            pass  # parse() reports it
+        return {"crates2": text, "cargo_home": home, "bin_mtimes": mtimes}
+
+    def parse(self, raw: dict[str, Any]) -> list[Package]:
+        try:
+            installs = json.loads(raw["crates2"])["installs"]
+        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            raise AdapterError(f".crates2.json: {e}") from None
+        home = raw["cargo_home"]
+        out: list[Package] = []
+        for key, v in installs.items():
+            m = CRATES_KEY_RE.match(key)
+            if not m:
+                raise AdapterError(f".crates2.json: unexpected key {key!r}")
+            name, version, source = m.groups()
+            bins = list(v.get("bins", []))
+            if source == CRATES_IO:
+                origin, upgrade, info = "crates.io", f"cargo install {name}", f"cargo info {name}"
+            elif source.startswith("path+file://"):
+                origin, upgrade, info = source, f"cargo install --path {source[len('path+file://'):]}", None
+            elif source.startswith("git+"):
+                url = source[4:].split("#", 1)[0].split("?", 1)[0]
+                origin, upgrade, info = source, f"cargo install --git {url} {name}", None
+            else:
+                origin, upgrade, info = source, None, None
+            times = [t for b in bins if (t := raw["bin_mtimes"].get(b))]
+            newest_bin = max(bins, key=lambda b: raw["bin_mtimes"].get(b) or 0) if times else None
+            out.append(Package(
+                name=name, version=version, source=self.id, scope=self.scope,
+                path=os.path.join(home, "bin", bins[0]) if bins else None, bins=bins,
+                installed_at=iso_from_epoch(max(times)) if times else None,
+                installed_at_basis=f"mtime:{os.path.join(home, 'bin', newest_bin)}" if newest_bin else "unknown",
+                requested=True, origin=origin,
+                commands=self.cmds(remove=f"cargo uninstall {name}", upgrade=upgrade, info=info),
+                extra={"profile": v.get("profile"), "target": v.get("target"), "features": list(v.get("features", []))},
+            ))
+        return out
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
 

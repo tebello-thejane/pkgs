@@ -1,0 +1,22 @@
+{
+ "/home/linuxbrew/.linuxbrew/bin/brew": "/home/linuxbrew/.linuxbrew/Homebrew/bin/brew",
+ "/home/linuxbrew/.linuxbrew/bin/captoinfo": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tic",
+ "/home/linuxbrew/.linuxbrew/bin/ccrider": "/home/linuxbrew/.linuxbrew/Cellar/ccrider/0.9.7/bin/ccrider",
+ "/home/linuxbrew/.linuxbrew/bin/clear": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/clear",
+ "/home/linuxbrew/.linuxbrew/bin/direnv": "/home/linuxbrew/.linuxbrew/bin/direnv",
+ "/home/linuxbrew/.linuxbrew/bin/fzf": "/home/linuxbrew/.linuxbrew/Cellar/fzf/0.74.4/bin/fzf",
+ "/home/linuxbrew/.linuxbrew/bin/fzf-preview.sh": "/home/linuxbrew/.linuxbrew/Cellar/fzf/0.74.4/bin/fzf-preview.sh",
+ "/home/linuxbrew/.linuxbrew/bin/fzf-tmux": "/home/linuxbrew/.linuxbrew/Cellar/fzf/0.74.4/bin/fzf-tmux",
+ "/home/linuxbrew/.linuxbrew/bin/git-forgit": "/home/linuxbrew/.linuxbrew/Cellar/forgit/26.09.1/bin/git-forgit",
+ "/home/linuxbrew/.linuxbrew/bin/infocmp": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/infocmp",
+ "/home/linuxbrew/.linuxbrew/bin/infotocap": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tic",
+ "/home/linuxbrew/.linuxbrew/bin/lazyssh": "/home/linuxbrew/.linuxbrew/Cellar/lazyssh/0.3.0/bin/lazyssh",
+ "/home/linuxbrew/.linuxbrew/bin/ncurses6-config": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/ncursesw6-config",
+ "/home/linuxbrew/.linuxbrew/bin/ncursesw6-config": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/ncursesw6-config",
+ "/home/linuxbrew/.linuxbrew/bin/reset": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tset",
+ "/home/linuxbrew/.linuxbrew/bin/tabs": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tabs",
+ "/home/linuxbrew/.linuxbrew/bin/tic": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tic",
+ "/home/linuxbrew/.linuxbrew/bin/toe": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/toe",
+ "/home/linuxbrew/.linuxbrew/bin/tput": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tput",
+ "/home/linuxbrew/.linuxbrew/bin/tset": "/home/linuxbrew/.linuxbrew/Cellar/ncurses/6.6/bin/tset"
+}

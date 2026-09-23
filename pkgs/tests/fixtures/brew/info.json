@@ -1,0 +1,415 @@
+{
+  "formulae": [
+    {
+      "name": "ccrider",
+      "full_name": "neilberkman/tap/ccrider",
+      "tap": "neilberkman/tap",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "Search, browse, and resume your Claude Code sessions",
+      "license": "MIT",
+      "homepage": "https://github.com/neilberkman/ccrider",
+      "versions": {
+        "stable": "0.9.7",
+        "head": null,
+        "bottle": false
+      },
+      "urls": {
+        "stable": {
+          "url": "https://github.com/neilberkman/ccrider/releases/download/v0.9.7/ccrider_0.9.7_linux_amd64.tar.gz",
+          "tag": null,
+          "revision": null,
+          "using": null,
+          "checksum": "b568e598e8ec76ff9bf4c08a6a2787f326b2b7c570e7725ffb4ce8fb040d20c3"
+        }
+      },
+      "patches": [],
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": null,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "bottle": {},
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [],
+      "dependencies": [],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": null,
+      "installed": [
+        {
+          "version": "0.9.7",
+          "used_options": [],
+          "built_as_bottle": false,
+          "poured_from_bottle": false,
+          "time": 1768383225,
+          "runtime_dependencies": [],
+          "installed_on_request": true
+        }
+      ],
+      "linked_keg": "0.9.7",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null,
+      "tap_git_head": "37ca56bc8b3b68e856f1e7afd4ac435d2a69ba61",
+      "ruby_source_path": "../../../../../opt/ccrider/.brew/ccrider.rb",
+      "ruby_source_checksum": {
+        "sha256": "9ebc880e53ecb910163d27ec099bacf4ef71c08d91585e5b9a743a8176c88962"
+      }
+    },
+    {
+      "name": "forgit",
+      "full_name": "forgit",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "Interactive git commands in the terminal",
+      "license": "MIT",
+      "homepage": "https://github.com/wfxr/forgit",
+      "versions": {
+        "stable": "26.09.1",
+        "head": null,
+        "bottle": true
+      },
+      "urls": {
+        "stable": {
+          "url": "https://github.com/wfxr/forgit/releases/download/26.09.1/forgit-26.09.1.tar.gz",
+          "tag": null,
+          "revision": null,
+          "using": null,
+          "checksum": "adf05d5478cf637dd186fa94cb46a090a1fdde006c6ba8f67ee00afb4865e72f"
+        }
+      },
+      "patches": [],
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": null,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "bottle": {
+        "stable": {
+          "rebuild": 0,
+          "root_url": "https://ghcr.io/v2/homebrew/core",
+          "files": {
+            "all": {
+              "cellar": ":any_skip_relocation",
+              "url": "https://ghcr.io/v2/homebrew/core/forgit/blobs/sha256:1256cc35f7c5597c0f34605165e4b097adc9f3dca0498db57e37ca40511cb5fd",
+              "sha256": "1256cc35f7c5597c0f34605165e4b097adc9f3dca0498db57e37ca40511cb5fd"
+            }
+          }
+        }
+      },
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [],
+      "dependencies": [
+        "fzf"
+      ],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": "A shell plugin has been installed to:\n  $HOMEBREW_PREFIX/opt/forgit/share/forgit/forgit.plugin.zsh\n  $HOMEBREW_PREFIX/opt/forgit/share/forgit/forgit.plugin.sh\n  $HOMEBREW_PREFIX/opt/forgit/share/forgit/forgit.plugin.fish\n",
+      "installed": [
+        {
+          "version": "26.09.1",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1790169684,
+          "runtime_dependencies": [
+            {
+              "full_name": "ncurses",
+              "version": "6.6",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "6.6",
+              "declared_directly": false
+            },
+            {
+              "full_name": "fzf",
+              "version": "0.74.4",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "0.74.4",
+              "declared_directly": true
+            }
+          ],
+          "installed_on_request": true
+        }
+      ],
+      "linked_keg": "26.09.1",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null,
+      "tap_git_head": "29129f20681ef1e9d6266ca359ece5b3ba5ca1e3",
+      "ruby_source_path": "Formula/f/forgit.rb",
+      "ruby_source_checksum": {
+        "sha256": "d8616900c163443b91fb8ff69c8b1b8a32b4bdd74d0042cc81ef5db7c9f84f8a"
+      }
+    },
+    {
+      "name": "fzf",
+      "full_name": "fzf",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "Command-line fuzzy finder written in Go",
+      "license": "MIT",
+      "homepage": "https://junegunn.github.io/fzf/",
+      "versions": {
+        "stable": "0.74.4",
+        "head": "HEAD",
+        "bottle": true
+      },
+      "urls": {
+        "stable": {
+          "url": "https://github.com/junegunn/fzf/archive/refs/tags/v0.74.4.tar.gz",
+          "tag": null,
+          "revision": null,
+          "using": null,
+          "checksum": "1046857c337f5bd05f6fa482446b5a42a011615105743efbe4efee0970b24bb7"
+        },
+        "head": {
+          "url": "https://github.com/junegunn/fzf.git",
+          "branch": "master",
+          "using": null
+        }
+      },
+      "patches": [],
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": null,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "bottle": {
+        "stable": {
+          "rebuild": 0,
+          "root_url": "https://ghcr.io/v2/homebrew/core",
+          "files": {
+            "x86_64_linux": {
+              "cellar": ":any_skip_relocation",
+              "url": "https://ghcr.io/v2/homebrew/core/fzf/blobs/sha256:93912e54112d0acbf7790250e3cbef36a7bbe30526a45379505249d652288121",
+              "sha256": "93912e54112d0acbf7790250e3cbef36a7bbe30526a45379505249d652288121"
+            }
+          }
+        }
+      },
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": null,
+      "options": [],
+      "build_dependencies": [
+        "go"
+      ],
+      "dependencies": [],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "uses_from_macos": [
+        "ncurses"
+      ],
+      "uses_from_macos_bounds": [
+        {}
+      ],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": "To set up shell integration, see:\n  https://github.com/junegunn/fzf#setting-up-shell-integration\nTo use fzf in Vim, add the following line to your .vimrc:\n  set rtp+=$HOMEBREW_PREFIX/opt/fzf\n",
+      "installed": [
+        {
+          "version": "0.74.4",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1790169684,
+          "runtime_dependencies": [
+            {
+              "full_name": "ncurses",
+              "version": "6.6",
+              "revision": 0,
+              "bottle_rebuild": 0,
+              "pkg_version": "6.6",
+              "declared_directly": true
+            }
+          ],
+          "installed_on_request": false
+        }
+      ],
+      "linked_keg": "0.74.4",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null,
+      "tap_git_head": "29129f20681ef1e9d6266ca359ece5b3ba5ca1e3",
+      "ruby_source_path": "Formula/f/fzf.rb",
+      "ruby_source_checksum": {
+        "sha256": "989dd19a0ea94e2ac44203c0e3a2c7dcbc86171026ab21c1ed5840f417dd7325"
+      }
+    },
+    {
+      "name": "ncurses",
+      "full_name": "ncurses",
+      "tap": "homebrew/core",
+      "oldnames": [],
+      "aliases": [],
+      "versioned_formulae": [],
+      "desc": "Text-based UI library",
+      "license": "X11-distribute-modifications-variant",
+      "homepage": "https://invisible-island.net/ncurses/announce.html",
+      "versions": {
+        "stable": "6.6",
+        "head": null,
+        "bottle": true
+      },
+      "urls": {
+        "stable": {
+          "url": "https://invisible-mirror.net/archives/ncurses/ncurses-6.6.tar.gz",
+          "tag": null,
+          "revision": null,
+          "using": null,
+          "checksum": "355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11"
+        }
+      },
+      "patches": [],
+      "revision": 0,
+      "version_scheme": 0,
+      "compatibility_version": null,
+      "autobump": true,
+      "no_autobump_message": null,
+      "skip_livecheck": false,
+      "bottle": {
+        "stable": {
+          "rebuild": 0,
+          "root_url": "https://ghcr.io/v2/homebrew/core",
+          "files": {
+            "x86_64_linux": {
+              "cellar": "/home/linuxbrew/.linuxbrew/Cellar",
+              "url": "https://ghcr.io/v2/homebrew/core/ncurses/blobs/sha256:12c037b176c3300398cc53f0f278ba14195ae525cb6188dc085fd07236e5db48",
+              "sha256": "12c037b176c3300398cc53f0f278ba14195ae525cb6188dc085fd07236e5db48"
+            }
+          }
+        }
+      },
+      "pour_bottle_only_if": null,
+      "keg_only": false,
+      "keg_only_reason": {
+        "reason": ":provided_by_macos",
+        "explanation": ""
+      },
+      "options": [],
+      "build_dependencies": [],
+      "dependencies": [],
+      "test_dependencies": [],
+      "recommended_dependencies": [],
+      "optional_dependencies": [],
+      "uses_from_macos": [],
+      "uses_from_macos_bounds": [],
+      "requirements": [],
+      "conflicts_with": [],
+      "conflicts_with_reasons": [],
+      "link_overwrite": [],
+      "caveats": null,
+      "installed": [
+        {
+          "version": "6.6",
+          "used_options": [],
+          "built_as_bottle": true,
+          "poured_from_bottle": true,
+          "time": 1781894070,
+          "runtime_dependencies": [],
+          "installed_on_request": false
+        }
+      ],
+      "linked_keg": "6.6",
+      "pinned": false,
+      "outdated": false,
+      "deprecated": false,
+      "deprecation_date": null,
+      "deprecation_reason": null,
+      "deprecation_replacement_formula": null,
+      "deprecation_replacement_cask": null,
+      "deprecate_args": null,
+      "disabled": false,
+      "disable_date": null,
+      "disable_reason": null,
+      "disable_replacement_formula": null,
+      "disable_replacement_cask": null,
+      "disable_args": null,
+      "post_install_steps": [],
+      "post_install_defined": false,
+      "service": null,
+      "tap_git_head": "29129f20681ef1e9d6266ca359ece5b3ba5ca1e3",
+      "ruby_source_path": "Formula/n/ncurses.rb",
+      "ruby_source_checksum": {
+        "sha256": "2e35152ac8c0b209f90373090ad3d3a64d7818fc965d6f58142ab1d9fa95f824"
+      }
+    }
+  ],
+  "casks": []
+}

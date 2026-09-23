@@ -172,5 +172,83 @@ class TestFlatpak:
             pkgs.FlatpakAdapter(ctx()).parse({**self.raw(), "list": "only\ttwo\n"})
 
 
+class TestBrew:
+    PREFIX = "/home/linuxbrew/.linuxbrew"
+
+    def raw(self):
+        return {"info": fixture("brew", "info.json"), "prefix": self.PREFIX,
+                "bin_links": json.loads(fixture("brew", "bin_links.json"))}
+
+    def _pick(self, name):
+        pk = by_name(pkgs.BrewAdapter(ctx()).parse(self.raw()))
+        if name not in pk:
+            pytest.skip(f"brew `{name}` not installed on this box")
+        return pk[name]
+
+    def test_fzf(self):
+        fzf = self._pick("fzf")
+        assert fzf.version and fzf.origin == "homebrew/core"
+        assert "fzf" in fzf.bins
+        assert fzf.path == f"{self.PREFIX}/bin/fzf"
+        assert fzf.installed_at_basis == "manager"
+        # installed_at_time is the `time` field on the capture's installed[0]
+        info = json.loads(fixture("brew", "info.json"))
+        epoch = next(f for f in info["formulae"] if f["name"] == "fzf")["installed"][0]["time"]
+        assert fzf.installed_at == pkgs.iso_from_epoch(epoch)
+        assert fzf.extra["tap"] == "homebrew/core" and fzf.extra["linked"] is True
+        assert fzf.commands == {"remove": "brew uninstall fzf", "upgrade": "brew upgrade fzf", "info": "brew info fzf"}
+
+    def test_ncurses_has_many_bins(self):
+        nc = self._pick("ncurses")
+        assert "clear" in nc.bins and "captoinfo" in nc.bins
+
+    def test_empty_and_malformed(self):
+        assert pkgs.BrewAdapter(ctx()).parse({"info": '{"formulae":[],"casks":[]}', "prefix": self.PREFIX, "bin_links": {}}) == []
+        with pytest.raises(pkgs.AdapterError):
+            pkgs.BrewAdapter(ctx()).parse({"info": "not json", "prefix": self.PREFIX, "bin_links": {}})
+
+
+class TestCargo:
+    def raw(self):
+        return {"crates2": fixture("cargo", "crates2.json"), "cargo_home": "/home/wsl/.cargo",
+                "bin_mtimes": json.loads(fixture("cargo", "bin_mtimes.json"))}
+
+    def _pick(self, name):
+        pk = by_name(pkgs.CargoAdapter(ctx()).parse(self.raw()))
+        if name not in pk:
+            pytest.skip(f"cargo crate `{name}` not installed on this box")
+        return pk[name]
+
+    def test_ekphos_from_crates_io(self):
+        e = self._pick("ekphos")
+        assert e.version == "0.50.20" and e.origin == "crates.io"
+        assert "ekphos" in e.bins and e.path == "/home/wsl/.cargo/bin/ekphos"
+        assert e.installed_at_basis == "mtime:/home/wsl/.cargo/bin/ekphos"
+        assert e.commands == {"remove": "cargo uninstall ekphos", "upgrade": "cargo install ekphos", "info": "cargo info ekphos"}
+        assert e.extra["profile"] == "release"
+        assert e.extra["target"].startswith("x86_64-")
+
+    def test_path_install(self):
+        a = self._pick("agentwatch-tui")
+        assert a.origin == "path+file:///home/wsl/agentwatch" and "agentwatch" in a.bins
+        assert a.commands["upgrade"] == "cargo install --path /home/wsl/agentwatch"
+        assert "info" not in a.commands
+
+    def test_git_install_synthetic(self):
+        raw = self.raw()
+        raw["crates2"] = json.dumps({"installs": {
+            "foo 0.1.0 (git+https://github.com/x/foo#abc123)": {
+                "version_req": None, "bins": ["foo"], "features": ["a"], "all_features": False,
+                "no_default_features": False, "profile": "release", "target": "t", "rustc": "r"}}})
+        pk = by_name(pkgs.CargoAdapter(ctx()).parse(raw))
+        assert pk["foo"].commands["upgrade"] == "cargo install --git https://github.com/x/foo foo"
+        assert pk["foo"].extra["features"] == ["a"]
+
+    def test_empty_and_malformed(self):
+        assert pkgs.CargoAdapter(ctx()).parse({**self.raw(), "crates2": '{"installs":{}}'}) == []
+        with pytest.raises(pkgs.AdapterError):
+            pkgs.CargoAdapter(ctx()).parse({**self.raw(), "crates2": '{"installs":{"bad key":{}}}'})
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
