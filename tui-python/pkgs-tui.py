@@ -586,3 +586,429 @@ def save_state(path: Path, state: UiState) -> None:
              "[sort]"]
     lines += [f'{view} = "{mode}"' for view, mode in state.sort.items()]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+# ───────────────────────── Textual app (SPEC-tui §4–§9) ─────────────────────────
+
+
+@dataclass
+class Options:
+    pkgs_bin: str | None = None
+    clipboard: str | None = None
+    no_cache: bool = False
+    sources: tuple[str, ...] | None = None
+    view: str = "all"
+    since: str | None = None
+    query: str = ""
+    ascii: bool = False
+
+
+class PkgsEvent(Message):
+    def __init__(self, event: Event) -> None:
+        super().__init__()
+        self.event = event
+
+
+class SourceToggled(Message):
+    def __init__(self, source_id: str) -> None:
+        super().__init__()
+        self.source_id = source_id
+
+
+class SourcesSidebar(ListView):
+    BINDINGS = [
+        Binding("space", "toggle", "Toggle source", show=False),
+        Binding("right", "app.focus_table", show=False),
+    ]
+
+    def action_toggle(self) -> None:
+        item = self.highlighted_child
+        if item is not None and item.id:
+            self.post_message(SourceToggled(item.id.removeprefix("src-")))
+
+
+class PackageTable(DataTable):
+    """DataTable that hands `Left` to the app (focus sidebar) instead of moving a row cursor."""
+
+    BINDINGS = [Binding("left", "app.focus_sidebar", show=False)]
+
+
+class HelpScreen(ModalScreen[None]):
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.text = text
+
+    def compose(self) -> ComposeResult:
+        yield Static(self.text, id="help")
+
+    def on_key(self, event: events.Key) -> None:
+        event.stop()
+        self.dismiss(None)
+
+
+class ConfirmScreen(ModalScreen[bool]):
+    def __init__(self, prompt: str) -> None:
+        super().__init__()
+        self.prompt = prompt
+
+    def compose(self) -> ComposeResult:
+        yield Static(self.prompt, id="confirm")
+
+    def on_key(self, event: events.Key) -> None:
+        event.stop()
+        self.dismiss(event.character in ("y", "Y"))
+
+
+@dataclass
+class DiffRow:
+    package: Package
+    change: str                      # "added" | "removed" | "changed"
+    before: Package | None = None
+
+    @property
+    def label(self) -> str:
+        if self.change == "changed" and self.before is not None:
+            return f"changed {self.before.version}→{self.package.version}"
+        return self.change
+
+
+VIEWS = ("all", "recent", "diff")
+MIN_WIDTH, MIN_HEIGHT = 80, 24
+NOT_FOUND_TEXT = (
+    "pkgs not found on PATH ({hint}).\n\n"
+    "Install: ln -s ~/dev/personal/pkgs/pkgs/pkgs.py ~/.local/bin/pkgs\n"
+    "or run:  pkgs-tui --pkgs-bin /path/to/pkgs.py\n\n"
+    "q to quit"
+)
+
+
+def row_key(key: tuple[str, str]) -> str:
+    return f"{key[0]}::{key[1]}"
+
+
+def unrow_key(s: str) -> tuple[str, str]:
+    source, _, name = s.partition("::")
+    return (source, name)
+
+
+class PkgsTuiApp(App[None]):
+    CSS = """
+    Screen { layout: vertical; }
+    #header { height: 1; padding: 0 1; background: $primary; color: $text; }
+    #filter { height: 3; }
+    #body { height: 1fr; }
+    #sources { width: 20; border-right: solid $secondary; }
+    #main { width: 1fr; }
+    #table { height: 2fr; }
+    #details { height: 1fr; border-top: solid $secondary; padding: 0 1; overflow-y: auto; }
+    #status { height: 1; padding: 0 1; background: $surface; }
+    #notfound { padding: 2 4; }
+    HelpScreen, ConfirmScreen { align: center middle; }
+    #help { width: 72; border: round $accent; padding: 1 2; background: $surface; }
+    #confirm { width: 40; border: round $warning; padding: 1 2; background: $surface; }
+    """
+    BINDINGS = [
+        Binding("r", "refresh", "Refresh"),
+        Binding("q", "quit", "Quit"),
+    ]
+
+    def __init__(self, runner: PkgsRunner | None, clipboard: Any, options: Options | None = None,
+                 env: Mapping[str, str] | None = None, now: Callable[[], datetime] | None = None,
+                 not_found_hint: str | None = None, cache_file: Path | None = None, state_file: Path | None = None) -> None:
+        super().__init__()
+        self.runner = runner
+        self.clip = clipboard
+        self.options = options or Options()
+        self.env = dict(env) if env is not None else dict(os.environ)
+        self.now = now or (lambda: datetime.now().astimezone())
+        self.not_found_hint = not_found_hint
+        self.glyphs = ASCII_GLYPHS if self.options.ascii else UNICODE_GLYPHS
+        self.home = self.env.get("HOME", str(Path.home()))
+        self.cache_file = cache_file or cache_path(self.env)
+        self.state_file = state_file or state_path(self.env)
+        self.state = load_state(self.state_file)
+        if self.options.since:
+            self.state.recent_window = self.options.since
+        self.inventory = Inventory()
+        self.enabled: dict[str, bool] = {}
+        self.view = self.options.view
+        self.query = self.options.query
+        self.details_visible = True
+        self.compact = False
+        self.diff: DiffResult | None = None
+        self.diff_error: str | None = None
+        self.schema_error: str | None = None
+        self.ignore_run = False
+        self.live_running = False
+        self.last_toast: str | None = None
+        self._row_index: dict[tuple[str, str], Package] = {}
+        self._refresh_worker_running = False
+
+    def compose(self) -> ComposeResult:
+        if self.not_found_hint is not None:
+            yield Static(NOT_FOUND_TEXT.format(hint=self.not_found_hint), id="notfound")
+            return
+        yield Static("pkgs-tui", id="header")
+        yield Input(placeholder="/ filter (fuzzy on name and bins)", id="filter")
+        with Horizontal(id="body"):
+            yield SourcesSidebar(id="sources")
+            with Vertical(id="main"):
+                yield PackageTable(id="table", cursor_type="row", zebra_stripes=True)
+                yield Static("", id="details")
+        yield Static("", id="status")
+
+    async def on_mount(self) -> None:
+        if self.not_found_hint is not None:
+            return
+        self._set_columns()
+        if not self.options.no_cache:
+            self._load_cache()
+        self.query_one("#filter", Input).value = self.query
+        self.query_one("#table", DataTable).focus()
+        self._sync_enabled()
+        self._apply_layout()
+        if self.view == "diff":
+            self._load_diff()
+        await self.refresh_all()
+        self.start_live()
+
+    def _set_columns(self) -> None:
+        tbl = self.query_one("#table", DataTable)
+        tbl.clear(columns=True)
+        tbl.add_columns("NAME", "VERSION", "SOURCE", "INSTALLED", "PATH")
+
+    def _load_cache(self) -> None:
+        try:
+            env = load_cache(self.cache_file)
+        except (OSError, json.JSONDecodeError):
+            return
+        if env is None:
+            return
+        try:
+            self.inventory.load_envelope(env)
+        except SchemaMismatch as e:
+            self.schema_error = str(e)
+
+    def _load_diff(self) -> None:
+        self.diff = None
+        self.diff_error = None
+        if self.runner is None:
+            return
+        try:
+            self.diff = self.runner.run_diff()
+        except NoSnapshot as e:
+            self.diff_error = str(e)
+        except (PkgsFailed, SchemaMismatch) as e:
+            self.diff_error = str(e)
+
+    def start_live(self) -> None:
+        if self.runner is None:
+            return
+        self.ignore_run = False
+        self.live_running = True
+        self._stream_pkgs()
+
+    @work(thread=True, group="pkgs")
+    def _stream_pkgs(self) -> None:
+        assert self.runner is not None
+        for ev in self.runner.stream():
+            self.post_message(PkgsEvent(ev))
+
+    async def on_pkgs_event(self, message: PkgsEvent) -> None:
+        ev = message.event
+        if self.ignore_run and not isinstance(ev, EndEvent):
+            return
+        if isinstance(ev, StartEvent):
+            try:
+                self.inventory.apply_start(ev)
+                self.schema_error = None
+            except SchemaMismatch as e:
+                self.schema_error = str(e)
+                self.ignore_run = True
+                self.toast(str(e))
+            self._sync_enabled()
+        elif isinstance(ev, SourceEvent):
+            self.inventory.apply_source(ev)
+        elif isinstance(ev, EndEvent):
+            self.live_running = False
+            if not self.ignore_run:
+                self.inventory.finish_live(self.now())
+        elif isinstance(ev, MalformedLine):
+            self.live_running = False
+            self.toast("pkgs failed: malformed output line")
+        elif isinstance(ev, RunFailed):
+            self.live_running = False
+            self.toast(f"pkgs failed: {ev.stderr}")
+        elif isinstance(ev, NotFound):
+            self.live_running = False
+            self.toast(f"pkgs not found: {ev.hint}")
+        await self.refresh_all()
+
+    def _sync_enabled(self) -> None:
+        for sid in self.inventory.sources:
+            self.enabled.setdefault(sid, self.options.sources is None or sid in self.options.sources)
+
+    def toast(self, text: str) -> None:
+        self.last_toast = text
+        self.notify(text, timeout=3)
+
+    @property
+    def current_sort(self) -> str:
+        return self.state.sort.get(self.view, "name")
+
+    def diff_rows(self) -> list[DiffRow]:
+        if self.diff is None:
+            return []
+        return ([DiffRow(p, "added") for p in self.diff.added]
+                + [DiffRow(p, "removed") for p in self.diff.removed]
+                + [DiffRow(after, "changed", before) for before, after in self.diff.changed])
+
+    def visible_rows(self) -> list[Package]:
+        rows = [r.package for r in self.diff_rows()] if self.view == "diff" else self.inventory.rows()
+        rows = [p for p in rows if self.enabled.get(p.source, True)]
+        if self.view == "recent":
+            window = parse_since(self.state.recent_window)
+            now = self.now()
+            rows = [p for p in rows if p.installed_at is not None and (window is None or p.installed_at >= now - window)]
+        key = sort_key(self.current_sort)
+        ranked = []
+        for p in rows:
+            rank = fuzzy_rank(self.query, [p.name, *p.bins])
+            if rank is not None:
+                ranked.append((rank, key(p), p))
+        ranked.sort(key=lambda t: (t[0], t[1]))
+        return [p for _, _, p in ranked]
+
+    async def refresh_all(self) -> None:
+        self._render_header()
+        await self._render_sidebar()
+        await self._render_table()
+        self._render_details()
+        self._render_status()
+
+    def _render_header(self) -> None:
+        h = self.query_one("#header", Static)
+        from_cache = self.inventory.from_cache
+        total = len(self.inventory.rows())
+        if from_cache and self.inventory.generated_at is not None:
+            age = relative_time(self.inventory.generated_at, self.now(), self.glyphs)
+            badge = f"cached {age}"
+        elif self.schema_error:
+            badge = self.schema_error
+        elif self.live_running:
+            badge = "live…"
+        else:
+            badge = "live"
+        h.update(f"pkgs-tui ─ {badge} · {total} pkgs")
+
+    async def _render_sidebar(self) -> None:
+        sb = self.query_one("#sources", SourcesSidebar)
+        for sid in self.inventory.sources:
+            src = self.inventory.sources[sid]
+            row_id = f"src-{sid}"
+            label = self.glyphs.checked if self.enabled.get(sid, True) else self.glyphs.unchecked
+            count = src.count if src.count is not None else self.glyphs.dash
+            state_glyph = {"pending": self.glyphs.pending, "done": self.glyphs.done,
+                           "error": self.glyphs.error, "unavailable": self.glyphs.unavailable}[src.state()]
+            text = f"{label} {sid} {count} {state_glyph}"
+            try:
+                item = sb.get_child_by_id(row_id)
+            except Exception:
+                item = None
+            if item is not None:
+                await sb.remove_children([item])
+            await sb.append(ListItem(Static(text), id=row_id))
+
+    async def _render_table(self) -> None:
+        tbl = self.query_one("#table", DataTable)
+        previous_key = self.selected_key()
+        tbl.clear()
+        self._row_index = {}
+        rows = self.visible_rows()
+        for p in rows:
+            cells = [
+                p.name,
+                str(p.version) if p.version else self.glyphs.dash,
+                p.source,
+                relative_time(p.installed_at, self.now(), self.glyphs),
+                abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis),
+            ]
+            tbl.add_row(*cells, key=row_key(p.key))
+            self._row_index[p.key] = p
+        if previous_key is not None and previous_key in self._row_index:
+            new_row_idx = next((i for i, p in enumerate(rows) if p.key == previous_key), None)
+            if new_row_idx is not None:
+                tbl.move_cursor(row=new_row_idx)
+
+    def _render_details(self) -> None:
+        d = self.query_one("#details", Static)
+        p = self.selected_package()
+        if p is None:
+            d.update("")
+            return
+        lines = [
+            f"{p.name} {p.version or self.glyphs.dash} · {p.source} · {p.scope} · {'requested' if p.requested else 'auto'}",
+            f"installed {absolute_time(p.installed_at, self.glyphs)} ({p.installed_at_basis})",
+            f"path   {p.path or self.glyphs.dash}      bins  {', '.join(p.bins) if p.bins else self.glyphs.dash}",
+            f"origin {p.origin or self.glyphs.dash}",
+        ]
+        for key, cmd in p.commands.items():
+            hint = {"remove": "x", "upgrade": "u", "info": "i"}.get(key, "?")
+            lines.append(f"{key:<7} {cmd:<60} [{hint}]")
+        for k, v in (p.extra or {}).items():
+            lines.append(f"{k:<7} {v}")
+        d.update("\n".join(lines))
+
+    def _render_status(self) -> None:
+        s = self.query_one("#status", Static)
+        if self.not_found_hint is not None:
+            s.update("")
+            return
+        tbl = self.query_one("#table", DataTable)
+        n = tbl.row_count
+        if n == 0:
+            sel = "0 of 0"
+        else:
+            cursor = tbl.cursor_row if hasattr(tbl, "cursor_row") else 0
+            sel = f"{cursor + 1} of {n}"
+        s.update(f"{sel} · sort {self.current_sort} · view {self.view}"
+                 f"  ? for help · q quit · / filter · r refresh · x/u/i copy · n recent · d diff")
+
+    def selected_key(self) -> tuple[str, str] | None:
+        tbl = self.query_one("#table", DataTable)
+        if tbl.row_count == 0:
+            return None
+        try:
+            return unrow_key(str(tbl.coordinate_to_cell_key(tbl.cursor_coordinate).row_key.value))
+        except (RowDoesNotExist, AttributeError, KeyError):
+            return None
+
+    def selected_package(self) -> Package | None:
+        k = self.selected_key()
+        return self._row_index.get(k) if k else None
+
+    def _apply_layout(self) -> None:
+        # Computed per-resize in on_resize; this is the initial paint.
+        size = self.size
+        self.compact = size.width < MIN_WIDTH or size.height < MIN_HEIGHT
+        sidebar = self.query_one("#sources", SourcesSidebar) if self.not_found_hint is None else None
+        details = self.query_one("#details", Static) if self.not_found_hint is None else None
+        if sidebar is None:
+            return
+        sidebar.display = not self.compact and self.state.sidebar
+        details.display = not self.compact and self.details_visible
+
+    def on_resize(self, event) -> None:
+        self._apply_layout()
+
+    def action_refresh(self) -> None:
+        if self.runner is None:
+            return
+        self.workers.cancel_group(self, "pkgs")
+        self._row_index = {}
+        if self.view == "diff":
+            self._load_diff()
+        self.start_live()
+
+    def action_quit(self) -> None:
+        self.exit(return_code=4 if self.not_found_hint is not None else 0)
