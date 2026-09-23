@@ -1189,14 +1189,588 @@ class DeclarativeAdapter(Adapter):
         return out
 
 
+# ── Envelope, cache, output ──────────────────────────────────────────────────
+
+SORT_KEYS = ("name", "installed", "source", "version")
+COLUMNS = {"name": "NAME", "version": "VERSION", "source": "SOURCE", "installed": "INSTALLED", "path": "PATH",
+           "change": "CHANGE"}
+
+
+class SchemaError(Exception):
+    """A cache or snapshot file is not schema 1."""
+
+
+def envelope(sources: list[Source], packages: list[Package]) -> dict[str, Any]:
+    return {
+        "schema": SCHEMA,
+        "generated_at": datetime.now(LOCAL_TZ).isoformat(timespec="seconds"),
+        "host": os.uname().nodename,
+        "pkgs_version": VERSION,
+        "sources": [s.to_dict() for s in sources],
+        "packages": [p.to_dict() for p in sorted(packages, key=Package.key)],
+    }
+
+
+def package_from_dict(d: dict[str, Any]) -> Package:
+    return Package(**{k: d.get(k) for k in Package.__dataclass_fields__})
+
+
+def load_envelope_text(text: str, what: str) -> dict[str, Any]:
+    try:
+        env = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise SchemaError(f"{what}: not JSON: {e}") from None
+    if not isinstance(env, dict) or env.get("schema") != SCHEMA:
+        raise SchemaError(f"{what}: schema {env.get('schema') if isinstance(env, dict) else '?'}, this pkgs reads {SCHEMA}")
+    return env
+
+
+def cache_path() -> Path:
+    return xdg("XDG_CACHE_HOME", "~/.cache") / "pkgs" / "last.json"
+
+
+def write_cache(env: dict[str, Any]) -> None:
+    p = cache_path()
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(env, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        pass  # a cache is a convenience; never fail the run over it
+
+
+def read_cache() -> dict[str, Any] | None:
+    p = cache_path()
+    if not p.exists():
+        return None
+    return load_envelope_text(p.read_text(encoding="utf-8"), str(p))
+
+
+def inventory(ctx: Context, on_source=None) -> tuple[list[Source], list[Package]]:
+    return run_adapters(build_adapters(ctx), ctx, on_source)
+
+
+def exit_code_for(sources: list[Source]) -> int:
+    return 2 if any(s.error for s in sources) else 0
+
+
+def filter_packages(packages: list[Package], query: list[str], sources: list[str] | None) -> list[Package]:
+    words = [q.lower() for q in query]
+    out = []
+    for p in packages:
+        if sources and p.source not in sources:
+            continue
+        hay = [p.name.lower(), p.source.lower(), *(b.lower() for b in p.bins)]
+        if all(any(w in h for h in hay) for w in words):
+            out.append(p)
+    return out
+
+
+def sort_packages(packages: list[Package], key: str) -> list[Package]:
+    if key == "installed":
+        return sorted(packages, key=lambda p: (p.installed_at is None, -(datetime.fromisoformat(p.installed_at).timestamp()) if p.installed_at else 0, p.key()))
+    if key == "source":
+        return sorted(packages, key=Package.key)
+    if key == "version":
+        return sorted(packages, key=lambda p: (p.version is None, version_key(p.version or ""), p.key()))
+    return sorted(packages, key=lambda p: (p.name.lower(), p.source))
+
+
+def cell(p: Package, col: str, installed_fmt: Callable[[Package], str]) -> str:
+    if col == "name":
+        return p.name
+    if col == "version":
+        return p.version or "–"
+    if col == "source":
+        return p.source
+    if col == "installed":
+        return installed_fmt(p)
+    if col == "path":
+        return abbrev_home(p.path)
+    if col == "change":
+        return p.extra.get("change", "")
+    return ""
+
+
+def render_table(packages: list[Package], columns: list[str], width: int | None,
+                 installed_fmt: Callable[[Package], str]) -> str:
+    rows = [[cell(p, c, installed_fmt) for c in columns] for p in packages]
+    header = [COLUMNS[c] for c in columns]
+    widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h) for i, h in enumerate(header)]
+    if width is not None and "path" in columns:
+        pi = columns.index("path")
+        fixed = sum(w for i, w in enumerate(widths) if i != pi) + 2 * (len(columns) - 1)
+        widths[pi] = max(1, min(widths[pi], width - fixed))
+        for r in rows:
+            r[pi] = truncate_left(r[pi], widths[pi])
+    def fmt(r: list[str]) -> str:
+        return "  ".join(v.ljust(w) for v, w in zip(r, widths)).rstrip()
+    return "\n".join([fmt(header), *(fmt(r) for r in rows)]) + ("\n" if rows or header else "")
+
+
+def table_width(args: argparse.Namespace) -> int | None:
+    if getattr(args, "wide", False) or not sys.stdout.isatty():
+        return None
+    return shutil.get_terminal_size((100, 24)).columns
+
+
+def emit_jsonl(ctx: Context) -> int:
+    adapters = build_adapters(ctx)
+    start = {"event": "start", "schema": SCHEMA, "generated_at": datetime.now(LOCAL_TZ).isoformat(timespec="seconds"),
+             "sources": [{"id": a.id, "label": a.label, "available": a.available() if ctx.enabled(a.id) else False,
+                          "enabled": ctx.enabled(a.id)} for a in adapters]}
+    print(json.dumps(start), flush=True)
+
+    def on_source(src: Source, packages: list[Package]) -> None:
+        print(json.dumps({"event": "source", "source": src.to_dict(), "packages": [p.to_dict() for p in packages]}), flush=True)
+
+    sources, packages = run_adapters(adapters, ctx, on_source)
+    write_cache(envelope(sources, packages))
+    rc = exit_code_for(sources)
+    print(json.dumps({"event": "end", "exit": rc}), flush=True)
+    return rc
+
+
+def load_inventory(args: argparse.Namespace, ctx: Context) -> tuple[list[Source], list[Package], int]:
+    """Live run (writing the cache) or --cached; returns (sources, packages, exit code)."""
+    if getattr(args, "cached", False):
+        env = read_cache()
+        if env is None:
+            print("pkgs: no cache yet; run `pkgs` once without --cached", file=sys.stderr)
+            return [], [], 3
+        sources = [Source(**s) for s in env["sources"]]
+        return sources, [package_from_dict(p) for p in env["packages"]], exit_code_for(sources)
+    sources, packages = inventory(ctx)
+    write_cache(envelope(sources, packages))
+    return sources, packages, exit_code_for(sources)
+
+
+def print_errors(sources: list[Source]) -> None:
+    for s in sources:
+        if s.error:
+            print(f"pkgs: {s.id}: {s.error}", file=sys.stderr)
+
+
+def cmd_list(args: argparse.Namespace, ctx: Context) -> int:
+    if args.jsonl:
+        return emit_jsonl(ctx)
+    sources, packages, rc = load_inventory(args, ctx)
+    if rc == 3:
+        return rc
+    packages = sort_packages(filter_packages(packages, args.query, args.source), args.sort)
+    if args.json:
+        print(json.dumps(envelope(sources, packages), indent=1))
+    else:
+        print(render_table(packages, ["name", "version", "source", "installed", "path"], table_width(args),
+                           lambda p: relative_time(p.installed_at)), end="")
+        print_errors(sources)
+    return rc
+
+
+def cmd_sources(args: argparse.Namespace, ctx: Context) -> int:
+    sources, _, rc = load_inventory(args, ctx)
+    if rc == 3:
+        return rc
+    if args.json:
+        print(json.dumps([s.to_dict() for s in sources], indent=1))
+        return rc
+    header = ["ID", "LABEL", "AVAILABLE", "ENABLED", "COUNT", "TIME", "ERROR"]
+    rows = [[s.id, s.label, "yes" if s.available else "no", "yes" if s.enabled else "no", str(s.count),
+             f"{s.duration_ms}ms", s.error or ""] for s in sources]
+    widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(header)]
+    for r in [header, *rows]:
+        print("  ".join(v.ljust(w) for v, w in zip(r, widths)).rstrip())
+    return rc
+
+
+def cmd_which(args, ctx): raise NotImplementedError  # Task 17
+def cmd_recent(args, ctx): raise NotImplementedError  # Task 18
+def cmd_snapshot(args, ctx): raise NotImplementedError  # Task 19
+def cmd_diff(args, ctx): raise NotImplementedError  # Task 19
+def cmd_cmd(args, ctx): raise NotImplementedError  # Task 20
+def cmd_smoke(ctx): raise NotImplementedError  # Task 20
+
+
+# ── cmd / smoke ──────────────────────────────────────────────────────────────
+
+
+class AmbiguityError(LookupError):
+    """Same name in several sources; message lists them."""
+
+
+def find_package(packages: list[Package], name: str, source: str | None) -> Package:
+    hits = [p for p in packages if p.name == name and (source is None or p.source == source)]
+    if not hits:
+        raise LookupError(f"{name}: not in inventory" + (f" for source {source}" if source else ""))
+    if len(hits) > 1:
+        raise AmbiguityError(f"{name} exists in {', '.join(sorted(p.source for p in hits))}; add --source")
+    return hits[0]
+
+
+def cmd_cmd(args: argparse.Namespace, ctx: Context) -> int:
+    _, packages, rc = load_inventory(args, ctx)
+    if rc == 3:
+        return rc
+    try:
+        p = find_package(packages, args.name, args.source)
+    except LookupError as e:
+        print(f"pkgs: {e}", file=sys.stderr)
+        return 1
+    command = p.commands.get(args.action)
+    if not command:
+        print(f"pkgs: no {args.action} command for {p.name} ({p.source})", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"name": p.name, "source": p.source, "action": args.action, "command": command}))
+    else:
+        print(command)
+    return 0
+
+
+def cmd_smoke(ctx: Context) -> int:
+    """Run every available adapter; print one line each; exit 2 on any error."""
+    sources, packages = inventory(ctx)
+    for s in sources:
+        state = "disabled" if not s.enabled else "absent" if not s.available else "ERROR" if s.error else "ok"
+        print(f"{s.id:<10}{state:<9}{s.count:>5}  {s.duration_ms:>5}ms  {s.error or ''}")
+    print(f"{len(packages)} packages")
+    return exit_code_for(sources)
+
+
+# ── snapshot / diff ──────────────────────────────────────────────────────────
+
+LABEL_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+SNAP_ID_RE = re.compile(r"^(\d{8}T\d{6})(?:-([A-Za-z0-9_-]{1,32}))?$")
+
+
+def snapshots_dir() -> Path:
+    return xdg("XDG_STATE_HOME", "~/.local/state") / "pkgs" / "snapshots"
+
+
+def snapshot_id(now: datetime, label: str | None) -> str:
+    if label is not None and not LABEL_RE.match(label):
+        raise ValueError(f"bad label {label!r}: use [A-Za-z0-9_-], 1-32 characters")
+    sid = now.strftime("%Y%m%dT%H%M%S")
+    return f"{sid}-{label}" if label else sid
+
+
+def write_snapshot(env: dict[str, Any], label: str | None, now: datetime | None = None) -> Path:
+    now = now or datetime.now(LOCAL_TZ)
+    d = snapshots_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / f"{snapshot_id(now, label)}.json"
+    p.write_text(json.dumps(env, indent=1), encoding="utf-8")
+    return p
+
+
+def list_snapshots() -> list[tuple[str, datetime, Path]]:
+    d = snapshots_dir()
+    out: list[tuple[str, datetime, Path]] = []
+    if not d.is_dir():
+        return out
+    for p in d.glob("*.json"):
+        m = SNAP_ID_RE.match(p.stem)
+        if m:
+            out.append((p.stem, datetime.strptime(m.group(1), "%Y%m%dT%H%M%S").replace(tzinfo=LOCAL_TZ), p))
+    return sorted(out, key=lambda t: t[1])
+
+
+def pick_baseline(snaps: list[tuple[str, datetime, Path]], since: str | None, now: datetime) -> tuple[str, Path] | None:
+    if not snaps:
+        return None
+    if since is None:
+        sid, _, p = snaps[-1]
+        return sid, p
+    for sid, _, p in snaps:  # exact id
+        if sid == since:
+            return sid, p
+    labelled = [(sid, p) for sid, _, p in snaps if (SNAP_ID_RE.match(sid).group(2) == since)]
+    if labelled:
+        return labelled[-1]
+    cutoff: datetime | None = None
+    try:
+        cutoff = now - parse_duration(since)
+    except ValueError:
+        try:
+            cutoff = datetime.fromisoformat(since)
+            if cutoff.tzinfo is None:
+                cutoff = cutoff.replace(tzinfo=LOCAL_TZ)
+        except ValueError:
+            return None
+    candidates = [(sid, p) for sid, t, p in snaps if t <= cutoff]
+    return candidates[-1] if candidates else None
+
+
+def diff_envelopes(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    key = lambda p: (p["source"], p["name"])  # noqa: E731
+    o = {key(p): p for p in old["packages"]}
+    n = {key(p): p for p in new["packages"]}
+    added = [n[k] for k in sorted(n.keys() - o.keys())]
+    removed = [o[k] for k in sorted(o.keys() - n.keys())]
+    changed = [{"before": o[k], "after": n[k]}
+               for k in sorted(n.keys() & o.keys()) if o[k]["version"] != n[k]["version"]]
+    return {"schema": SCHEMA, "baseline": None, "added": added, "removed": removed, "changed": changed}
+
+
+def cmd_snapshot(args: argparse.Namespace, ctx: Context) -> int:
+    sources, packages = inventory(ctx)
+    env = envelope(sources, packages)
+    write_cache(env)
+    try:
+        p = write_snapshot(env, args.label)
+    except ValueError as e:
+        print(f"pkgs: {e}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"schema": SCHEMA, "id": p.stem, "path": str(p), "packages": len(packages)}))
+    else:
+        print(p.stem)
+        print_errors(sources)
+    return exit_code_for(sources)
+
+
+def cmd_diff(args: argparse.Namespace, ctx: Context) -> int:
+    snaps = list_snapshots()
+    now = datetime.now(LOCAL_TZ)
+    base = pick_baseline(snaps, args.since, now)
+    if base is None:
+        if not snaps:
+            print("pkgs: no snapshot yet; run `pkgs snapshot` first", file=sys.stderr)
+        else:
+            print(f"pkgs: no snapshot at or before --since {args.since}; oldest is {snaps[0][0]}", file=sys.stderr)
+        return 3
+    sid, path = base
+    try:
+        old = load_envelope_text(path.read_text(encoding="utf-8"), str(path))
+    except SchemaError as e:
+        print(f"pkgs: {e}", file=sys.stderr)
+        return 3
+    sources, packages = inventory(ctx)
+    new = envelope(sources, packages)
+    write_cache(new)
+    d = diff_envelopes(old, new)
+    d["baseline"] = sid
+    if args.source:
+        for k in ("added", "removed"):
+            d[k] = [p for p in d[k] if p["source"] in args.source]
+        d["changed"] = [c for c in d["changed"] if c["after"]["source"] in args.source]
+    if args.json:
+        print(json.dumps(d, indent=1))
+        return exit_code_for(sources)
+    print(f"baseline {sid}")
+    for title, rows in (("ADDED", d["added"]), ("REMOVED", d["removed"])):
+        print(f"\n{title} ({len(rows)})")
+        if rows:
+            print(render_table([package_from_dict(p) for p in rows], ["name", "version", "source", "path"],
+                               table_width(args), lambda p: "–"), end="")
+    print(f"\nCHANGED ({len(d['changed'])})")
+    if d["changed"]:
+        rows = []
+        for c in d["changed"]:
+            p = package_from_dict(c["after"])
+            p.extra["change"] = f"{c['before']['version'] or '–'} → {c['after']['version'] or '–'}"
+            rows.append(p)
+        print(render_table(rows, ["name", "change", "source", "path"], table_width(args), lambda p: "–"), end="")
+    print_errors(sources)
+    return exit_code_for(sources)
+
+
+# ── recent ───────────────────────────────────────────────────────────────────
+
+
+def absolute_time(iso: str | None) -> str:
+    if not iso:
+        return "–"
+    return datetime.fromisoformat(iso).astimezone(LOCAL_TZ).strftime("%d %b %H:%M")
+
+
+def recent_packages(packages: list[Package], since: timedelta, now: datetime | None = None) -> list[Package]:
+    now = now or datetime.now(LOCAL_TZ)
+    cutoff = now - since
+    hits = [p for p in packages if p.installed_at and datetime.fromisoformat(p.installed_at) >= cutoff]
+    return sort_packages(hits, "installed")
+
+
+def cmd_recent(args: argparse.Namespace, ctx: Context) -> int:
+    try:
+        since = parse_duration(args.since)
+    except ValueError as e:
+        print(f"pkgs: {e}", file=sys.stderr)
+        return 1
+    sources, packages, rc = load_inventory(args, ctx)
+    if rc == 3:
+        return rc
+    packages = recent_packages(filter_packages(packages, [], args.source), since)
+    if args.json:
+        print(json.dumps(envelope(sources, packages), indent=1))
+    else:
+        print(render_table(packages, ["name", "version", "source", "installed", "path"], table_width(args),
+                           lambda p: absolute_time(p.installed_at)), end="")
+        print_errors(sources)
+    return rc
+
+
+# ── which ────────────────────────────────────────────────────────────────────
+
+
+def symlink_chain(path: str, limit: int = 40) -> list[str]:
+    chain = [path]
+    cur = path
+    while os.path.islink(cur) and len(chain) < limit:
+        target = os.readlink(cur)
+        cur = target if os.path.isabs(target) else os.path.normpath(os.path.join(os.path.dirname(cur), target))
+        if cur in chain:
+            break
+        chain.append(cur)
+    return chain
+
+
+def dpkg_owner(path: str) -> str | None:
+    try:
+        out = run(["dpkg", "-S", path], timeout=10)
+    except AdapterError:
+        return None
+    return out.split(":", 1)[0].strip() or None
+
+
+def attribute_path(path: str, ctx: Context, dpkg_lookup: Callable[[str], str | None]) -> str:
+    home = ctx.home
+    prefixes = [
+        ("/snap/bin/", "snap"),
+        ("/home/linuxbrew/.linuxbrew/", "brew"),
+        (cargo_home(ctx) + "/bin/", "cargo"),
+        (os.path.join(home, ".local/share/uv/tools") + "/", "uv"),
+        (os.path.join(home, ".local/opt") + "/", "webi"),
+        ("/var/lib/flatpak/exports/bin/", "flatpak"),
+        (os.path.join(home, ".local/share/flatpak/exports/bin") + "/", "flatpak"),
+        ((ctx.env.get("GOPATH") or os.path.join(home, "go")) + "/bin/", "go"),
+    ]
+    for prefix, source in prefixes:
+        if path.startswith(prefix):
+            return source
+    if os.path.dirname(path) in ("/usr/bin", "/bin", "/usr/sbin", "/sbin"):
+        owner = dpkg_lookup(path)
+        return f"apt:{owner}" if owner else "apt"
+    return "loose"
+
+
+def which_one(bin_name: str, packages: list[Package], ctx: Context, dpkg_lookup: Callable[[str], str | None],
+              which: Callable[[str], str | None] = shutil.which,
+              chain: Callable[[str], list[str]] = symlink_chain) -> dict[str, Any]:
+    found = which(bin_name)
+    if not found:
+        return {"bin": bin_name, "found": False, "chain": [], "package": None, "attribution": None}
+    links = chain(found)
+    link_set = set(links)
+    match = next((p for p in packages if p.path in link_set), None)
+    if match is None:
+        by_bin = [p for p in packages if bin_name in p.bins]
+        match = by_bin[0] if len(by_bin) == 1 else next((p for p in by_bin if p.source != "loose"), by_bin[0] if by_bin else None)
+    attribution = match.source if match else attribute_path(links[-1], ctx, dpkg_lookup)
+    return {"bin": bin_name, "found": True, "chain": links, "package": match.to_dict() if match else None,
+            "attribution": attribution}
+
+
+def cmd_which(args: argparse.Namespace, ctx: Context) -> int:
+    _, packages, rc = load_inventory(args, ctx)
+    if rc == 3:
+        return rc
+    results = [which_one(b, packages, ctx, dpkg_owner) for b in args.bin]
+    if args.json:
+        print(json.dumps(results if len(results) > 1 else results[0], indent=1))
+    else:
+        for r in results:
+            if not r["found"]:
+                print(f"{r['bin']}: not on PATH")
+                continue
+            print(" -> ".join(abbrev_home(p) for p in r["chain"]))
+            p = r["package"]
+            if p:
+                print(f"  {p['source']}: {p['name']} {p['version'] or ''}  installed {relative_time(p['installed_at'])}"
+                      f"  ({p['installed_at_basis']})")
+                for k, v in p["commands"].items():
+                    print(f"  {k:<8}{v}")
+            else:
+                print(f"  {r['attribution']} (not in inventory)")
+    return 1 if any(not r["found"] for r in results) else rc
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────────
+
+SUBCOMMANDS = ("list", "which", "recent", "sources", "snapshot", "diff", "cmd")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="pkgs", description="One inventory over every package manager on this box.",
+                                epilog="Install times for apt and snap are last install/refresh times (see SPEC-pkgs.md §13).")
+    p.add_argument("--version", action="version", version=f"pkgs {VERSION}")
+    p.add_argument("--config", type=Path, default=None, help="config.toml path (default $XDG_CONFIG_HOME/pkgs/config.toml)")
+    p.add_argument("--smoke", action="store_true", help="run every available adapter and report errors (exit 2 on any)")
+    sub = p.add_subparsers(dest="command")
+
+    def common(sp: argparse.ArgumentParser, cached: bool = True) -> None:
+        sp.add_argument("--source", type=lambda s: s.split(","), default=None, help="restrict to adapter ids, comma-separated")
+        sp.add_argument("--all-apt", action="store_true", help="include apt dependencies, not only requested packages")
+        sp.add_argument("--probe-versions", action="store_true", help="run `<bin> --version` on loose files (2 s each)")
+        sp.add_argument("--json", action="store_true")
+        if cached:
+            sp.add_argument("--cached", action="store_true", help="use $XDG_CACHE_HOME/pkgs/last.json, run nothing")
+
+    ls = sub.add_parser("list", help="table of every package (default command)")
+    ls.add_argument("query", nargs="*", help="case-insensitive substrings; all must match name, bins or source")
+    ls.add_argument("--sort", choices=SORT_KEYS, default="name")
+    ls.add_argument("--wide", action="store_true", help="never truncate PATH")
+    ls.add_argument("--jsonl", action="store_true", help="stream one JSON object per source as it completes")
+    common(ls)
+
+    wh = sub.add_parser("which", help="where did this executable come from")
+    wh.add_argument("bin", nargs="+")
+    common(wh)
+
+    rc = sub.add_parser("recent", help="newest installs first")
+    rc.add_argument("--since", default="7d", help="window: 90m, 24h, 7d, 3w (default 7d)")
+    common(rc)
+
+    so = sub.add_parser("sources", help="adapter availability, counts and timings")
+    common(so)
+
+    sn = sub.add_parser("snapshot", help="write the inventory to $XDG_STATE_HOME/pkgs/snapshots/")
+    sn.add_argument("--label", default=None, help="[A-Za-z0-9_-]{1,32}")
+    common(sn, cached=False)
+
+    df = sub.add_parser("diff", help="added/removed/changed since a snapshot")
+    df.add_argument("--since", default=None, help="duration (7d), date (2026-09-01), label or snapshot id; default newest")
+    common(df, cached=False)
+
+    cm = sub.add_parser("cmd", help="print the manager command for a package")
+    cm.add_argument("action", choices=("remove", "upgrade", "info"))
+    cm.add_argument("name")
+    cm.add_argument("--source", default=None)
+    cm.add_argument("--cached", action="store_true")
+    cm.add_argument("--json", action="store_true")
+    return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="pkgs", description=__doc__.splitlines()[0])
-    parser.add_argument("--version", action="version", version=f"pkgs {VERSION}")
-    parser.parse_args(argv)
-    return 0
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] not in SUBCOMMANDS and not argv[0].startswith("-"):
+        argv.insert(0, "list")
+    if not argv or (argv[0].startswith("-") and argv[0] not in ("--version", "-h", "--help", "--smoke", "--config")):
+        argv.insert(0, "list")
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        config = load_config(args.config)
+    except ConfigError as e:
+        print(f"pkgs: config: {e}", file=sys.stderr)
+        return 1
+    ctx = Context(config=config, all_apt=getattr(args, "all_apt", False), probe_versions=getattr(args, "probe_versions", False))
+    if args.smoke:
+        return cmd_smoke(ctx)
+    handler = {"list": cmd_list, "sources": cmd_sources, "which": cmd_which, "recent": cmd_recent,
+               "snapshot": cmd_snapshot, "diff": cmd_diff, "cmd": cmd_cmd}[args.command or "list"]
+    return handler(args, ctx)
 
 
 if __name__ == "__main__":
