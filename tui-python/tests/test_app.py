@@ -163,6 +163,8 @@ async def test_refresh_keeps_selection(tmp_path):
         key = app.selected_key()
         await pilot.press("r")
         await settle(app, pilot)
+        import sys
+        sys.stderr.write(f"DBG end cursor: {table(app).cursor_row} key: {app.selected_key()} expected: {key} preserve: {app._preserve_selection}\n")
         assert app.selected_key() == key
         assert (tmp_path / "pkgs.log").read_text().count("--jsonl") == 2
 
@@ -330,6 +332,98 @@ async def test_typing_x_in_filter_does_not_copy(tmp_path):
         await pilot.press("slash", "x")
         await pilot.pause()
         assert app.clip.texts == [] and app.query == "x"
+
+
+# ─────────── Task 10: navigation, sort, details ───────────
+
+
+async def test_jk_g_G_move_cursor(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        import sys
+        sys.stderr.write(f"DBG initial cursor: {table(app).cursor_row}\n")
+        await pilot.press("j", "j", "k")
+        await pilot.pause()
+        assert table(app).cursor_row == 1
+        await pilot.press("G")
+        await pilot.pause()
+        assert table(app).cursor_row == table(app).row_count - 1
+        await pilot.press("g")
+        await pilot.pause()
+        assert table(app).cursor_row == 0
+
+
+async def test_sort_cycle_and_persistence(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("s")
+        await pilot.pause()
+        assert app.current_sort == "installed"
+        # newest installed first; ekphos is the freshest package in the real envelope
+        assert names(app)[0] == "ekphos"
+        await pilot.press("s")
+        await pilot.pause()
+        assert app.current_sort == "source"
+        # alphabetic by source; first source alphabetically is apt
+        assert names(app)[0].lower() in [p.name.lower() for p in app.inventory.packages.values() if p.source == "apt"]
+        await pilot.press("s", "s")
+        await pilot.pause()
+        assert app.current_sort == "name"
+        await pilot.press("s")
+        await pilot.pause()
+    assert 'all = "installed"' in (tmp_path / "state" / "pkgs-tui" / "state.toml").read_text()
+
+
+async def test_selection_identity_survives_resort_with_duplicate_names(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # Use ekphos + a synthetic loose/ekphos to force a duplicate-name row.
+        dup = m.Package.from_dict({"name": "ekphos", "source": "loose", "version": "0.50.20",
+                                   "path": "/usr/local/bin/ekphos"})
+        app.inventory.packages[dup.key] = dup
+        await app.refresh_all()
+        await pilot.pause()
+        assert names(app).count("ekphos") == 2
+        loose_idx = next(i for i, p in enumerate(app.inventory.rows()) if p.key == ("loose", "ekphos"))
+        table(app).move_cursor(row=loose_idx)
+        assert app.selected_key() == ("loose", "ekphos")
+        await pilot.press("s")
+        await pilot.pause()
+        assert app.selected_key() == ("loose", "ekphos")
+
+
+async def test_enter_toggles_details_pane(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        assert app.query_one("#details").display is True
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.query_one("#details").display is False
+        await pilot.press("enter")
+        await pilot.pause()
+        assert app.query_one("#details").display is True
+
+
+async def test_details_pane_content(tmp_path):
+    app = make_app(tmp_path, query="ekphos")
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        d = app.query_one("#details", Static)
+        from io import StringIO
+        from rich.console import Console
+        buf = StringIO()
+        Console(file=buf, force_terminal=False, width=200).print(d.render())
+        text = buf.getvalue().rstrip()
+        first = text.splitlines()[0]
+        assert first.startswith("ekphos 0.50.20") and "cargo" in first and "requested" in first
+        assert "installed 23 Sep 2026 10:44" in text
+        assert "~/.cargo/bin/ekphos" in text
+        assert "cargo uninstall ekphos" in text
+        assert "profile release" in text
 
 
 if __name__ == "__main__":

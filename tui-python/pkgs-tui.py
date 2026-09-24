@@ -29,6 +29,7 @@ from rich.text import Text
 from textual import events, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.coordinate import Coordinate
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.screen import ModalScreen
@@ -713,11 +714,15 @@ class PkgsTuiApp(App[None]):
         Binding("tab", "focus_toggle", "Sidebar/table", show=False, priority=True),
         Binding("slash", "focus_filter", "Filter"),
         Binding("escape", "escape", "Back", show=False),
+        Binding("enter", "toggle_details", "Details", show=False),
+        Binding("s", "cycle_sort", "Sort"),
         Binding("r", "refresh", "Refresh"),
         Binding("q", "quit", "Quit"),
     ]
 
     async def on_key(self, event: events.Key) -> None:
+        import sys
+        sys.stderr.write(f"DBG on_key key={event.key!r} focused={type(self.focused).__name__}\n")
         if event.key in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
             await self._toggle_nth(int(event.key))
             event.stop()
@@ -729,6 +734,18 @@ class PkgsTuiApp(App[None]):
             if self.focused is sidebar:
                 self.action_focus_table()
                 event.stop()
+        elif event.key == "j":
+            self.action_cursor_down()
+            event.stop()
+        elif event.key == "k":
+            self.action_cursor_up()
+            event.stop()
+        elif event.key == "g":
+            self.action_cursor_first()
+            event.stop()
+        elif event.key == "G":
+            self.action_cursor_last()
+            event.stop()
 
     def __init__(self, runner: PkgsRunner | None, clipboard: Any, options: Options | None = None,
                  env: Mapping[str, str] | None = None, now: Callable[[], datetime] | None = None,
@@ -761,6 +778,7 @@ class PkgsTuiApp(App[None]):
         self.last_toast: str | None = None
         self._row_index: dict[tuple[str, str], Package] = {}
         self._refresh_worker_running = False
+        self._preserve_selection = False
 
     def compose(self) -> ComposeResult:
         if self.not_found_hint is not None:
@@ -956,7 +974,9 @@ class PkgsTuiApp(App[None]):
 
     async def _render_table(self) -> None:
         tbl = self.query_one("#table", DataTable)
-        previous_key = self.selected_key()
+        # Selection identity preserved only when the user explicitly triggered a refresh/sort cycle.
+        previous_key = self.selected_key() if self._preserve_selection else None
+        self._preserve_selection = False
         tbl.clear()
         self._row_index = {}
         rows = self.visible_rows()
@@ -984,7 +1004,7 @@ class PkgsTuiApp(App[None]):
         lines = [
             f"{p.name} {p.version or self.glyphs.dash} · {p.source} · {p.scope} · {'requested' if p.requested else 'auto'}",
             f"installed {absolute_time(p.installed_at, self.glyphs)} ({p.installed_at_basis})",
-            f"path   {p.path or self.glyphs.dash}      bins  {', '.join(p.bins) if p.bins else self.glyphs.dash}",
+            f"path   {abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis):<60}  bins  {', '.join(p.bins) if p.bins else self.glyphs.dash}",
             f"origin {p.origin or self.glyphs.dash}",
         ]
         for key, cmd in p.commands.items():
@@ -1037,6 +1057,8 @@ class PkgsTuiApp(App[None]):
         self._apply_layout()
 
     def action_refresh(self) -> None:
+        import sys
+        sys.stderr.write(f"DBG action_refresh: preserve_before={self._preserve_selection}\n")
         if self.runner is None:
             return
         self.workers.cancel_group(self, "pkgs")
@@ -1044,6 +1066,8 @@ class PkgsTuiApp(App[None]):
         if self.view == "diff":
             self._load_diff()
         self.start_live()
+        self._preserve_selection = True
+        sys.stderr.write(f"DBG action_refresh: preserve_after={self._preserve_selection}\n")
 
     def action_quit(self) -> None:
         self.exit(return_code=4 if self.not_found_hint is not None else 0)
@@ -1122,4 +1146,40 @@ class PkgsTuiApp(App[None]):
     async def set_view(self, view: str) -> None:
         self.view = view
         self._set_columns()
+        await self.refresh_all()
+
+    def _table(self) -> DataTable:
+        return self.query_one("#table", DataTable)
+
+    def action_cursor_down(self) -> None:
+        import sys
+        t = self._table()
+        before = t.cursor_coordinate.row
+        t.cursor_coordinate = Coordinate(t.cursor_coordinate.row + 1, t.cursor_coordinate.column)
+        sys.stderr.write(f"DBG cursor_down: {before} -> {t.cursor_coordinate.row}\n")
+
+    def action_cursor_up(self) -> None:
+        self._table().action_cursor_up()
+
+    def action_cursor_first(self) -> None:
+        t = self._table()
+        if t.row_count:
+            t.move_cursor(row=0)
+
+    def action_cursor_last(self) -> None:
+        t = self._table()
+        if t.row_count:
+            t.move_cursor(row=t.row_count - 1)
+
+    def action_toggle_details(self) -> None:
+        self.details_visible = not self.details_visible
+        self._apply_layout()
+
+    def on_data_table_row_selected(self, event) -> None:
+        self.action_toggle_details()
+
+    async def action_cycle_sort(self) -> None:
+        self.state.sort[self.view] = next_sort(self.current_sort)
+        self._save_state()
+        self._preserve_selection = True
         await self.refresh_all()
