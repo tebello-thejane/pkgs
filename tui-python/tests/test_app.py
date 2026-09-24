@@ -435,6 +435,34 @@ async def test_details_pane_content(tmp_path):
         assert "profile release" in text
 
 
+async def test_details_pane_updates_on_cursor_move(tmp_path):
+    # Regression: the details pane was only re-rendered inside refresh_all, so
+    # moving the cursor with j/k/g/G left it stuck on the originally-selected
+    # row. The fix hooks on_data_table_row_highlighted to re-render details
+    # and status.
+    app = make_app(tmp_path, query="ek")
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        d = app.query_one("#details", Static)
+        from io import StringIO
+        from rich.console import Console
+        def details_text() -> str:
+            buf = StringIO()
+            Console(file=buf, force_terminal=False, width=200).print(d.render())
+            return buf.getvalue().rstrip()
+        first_text = details_text()
+        ns = names(app)
+        assert len(ns) >= 2
+        # Move to the second match — the details pane must change.
+        table(app).move_cursor(row=1)
+        await pilot.pause()
+        second_text = details_text()
+        assert second_text != first_text, (
+            "details pane should change when the cursor moves to a different row"
+        )
+        assert second_text.splitlines()[0].split(" ")[0] == ns[1]
+
+
 # ─────────── Task 11: views ───────────
 
 

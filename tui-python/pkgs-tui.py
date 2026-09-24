@@ -1338,6 +1338,11 @@ class PkgsTuiApp(App[None]):
         if getattr(self, "_programmatic_cursor", False):
             return
         self._anchor_key = None
+        # Refresh the pane that shows details about the highlighted row, plus
+        # the status bar (which shows "row N of M · sort X · view Y"). Without
+        # this the details pane is stale until the next data refresh.
+        self._render_details()
+        self._render_status()
 
     async def action_cycle_sort(self) -> None:
         self.state.sort[self.view] = next_sort(self.current_sort)
