@@ -523,5 +523,90 @@ async def test_help_lists_keys_and_clipboard_backend(tmp_path):
         assert not isinstance(app.screen, m.HelpScreen)
 
 
+# ─────────── Task 12: copy actions ───────────
+
+
+async def select(app, pilot, name):
+    table(app).move_cursor(row=names(app).index(name))
+    await pilot.pause()
+
+
+async def test_copy_keys_copy_commands_and_toast(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # Use btop (snap) which has remove/upgrade/info commands.
+        # clear filter first; btop must be in visible names.
+        await select(app, pilot, "btop")
+        await pilot.press("x")
+        await pilot.pause()
+        assert app.clip.texts[-1] == "sudo snap remove btop"
+        assert app.last_toast == "copied: sudo snap remove btop"
+        await pilot.press("u")
+        await pilot.pause()
+        assert app.clip.texts[-1] == "sudo snap refresh btop"
+        await pilot.press("i")
+        await pilot.pause()
+        assert app.clip.texts[-1] == "snap info btop"
+        await pilot.press("y")
+        await pilot.pause()
+        assert app.clip.texts[-1] == "/snap/bin/btop"
+        await pilot.press("Y")
+        await pilot.pause()
+        assert app.clip.texts[-1] == "btop"
+
+
+async def test_missing_command_toasts_instead_of_copying(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # claude is loose; loose has no upgrade command
+        await select(app, pilot, "claude")
+        await pilot.press("u")
+        await pilot.pause()
+        assert app.clip.texts == []
+        assert "no upgrade command" in (app.last_toast or "")
+        assert "claude" in (app.last_toast or "")
+        assert "loose" in (app.last_toast or "")
+
+
+async def test_null_path_and_empty_bins_row(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        bare = m.Package.from_dict({"name": "mise-thing", "source": "mise"})
+        app.inventory.sources["mise"] = m.Source("mise", "mise", reported=True)
+        app.enabled["mise"] = True
+        app.inventory.packages[bare.key] = bare
+        await app.refresh_all()
+        await pilot.pause()
+        idx = names(app).index("mise-thing")
+        table(app).move_cursor(row=idx)
+        await pilot.press("y")
+        await pilot.pause()
+        assert "no path for mise-thing" in (app.last_toast or "")
+        assert "mise" in (app.last_toast or "")
+
+
+async def test_clipboard_failure_is_reported(tmp_path):
+    app = make_app(tmp_path)
+    app.clip = m.ProcessClipboard("broken", ["/bin/false"])
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await select(app, pilot, "btop")
+        await pilot.press("x")
+        await pilot.pause()
+        assert app.last_toast and app.last_toast.startswith("clipboard failed:")
+
+
+async def test_nothing_selected_toasts(tmp_path):
+    app = make_app(tmp_path, query="zzzzz")
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("x")
+        await pilot.pause()
+        assert app.last_toast == "nothing selected"
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v", "-o", "asyncio_mode=auto", *sys.argv[1:]]))

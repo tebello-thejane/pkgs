@@ -719,6 +719,11 @@ class PkgsTuiApp(App[None]):
         Binding("d", "view_diff", "Diff"),
         Binding("w", "write_snapshot", "Snapshot"),
         Binding("question_mark", "help", "Help"),
+        Binding("x", "copy_remove", "Copy remove"),
+        Binding("u", "copy_upgrade", "Copy upgrade", show=False),
+        Binding("i", "copy_info", "Copy info", show=False),
+        Binding("y", "copy_path", "Copy path", show=False),
+        Binding("Y", "copy_name", "Copy name", show=False),
         Binding("enter", "toggle_details", "Details", show=False),
         Binding("s", "cycle_sort", "Sort"),
         Binding("r", "refresh", "Refresh"),
@@ -1246,6 +1251,41 @@ class PkgsTuiApp(App[None]):
 
     def action_help(self) -> None:
         self.push_screen(HelpScreen(self.help_text()))
+
+    def _copy(self, label: str, text: str | None) -> None:
+        p = self.selected_package()
+        if p is None:
+            self.toast("nothing selected")
+            return
+        if not text:
+            self.toast(f"no {label} for {p.name} ({p.source})")
+            return
+        try:
+            self.clip.copy(text)
+        except (OSError, subprocess.CalledProcessError) as e:
+            self.toast(f"clipboard failed: {e}")
+            return
+        self.toast(f"copied: {text}")
+
+    def action_copy_remove(self) -> None:
+        p = self.selected_package()
+        self._copy("remove command", p.commands.get("remove") if p else None)
+
+    def action_copy_upgrade(self) -> None:
+        p = self.selected_package()
+        self._copy("upgrade command", p.commands.get("upgrade") if p else None)
+
+    def action_copy_info(self) -> None:
+        p = self.selected_package()
+        self._copy("info command", p.commands.get("info") if p else None)
+
+    def action_copy_path(self) -> None:
+        p = self.selected_package()
+        self._copy("path", p.path if p else None)
+
+    def action_copy_name(self) -> None:
+        p = self.selected_package()
+        self._copy("name", p.name if p else None)
 
     def _table(self) -> DataTable:
         return self.query_one("#table", DataTable)
