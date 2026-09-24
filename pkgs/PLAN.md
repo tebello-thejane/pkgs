@@ -79,8 +79,7 @@ Sections inside `pkgs.py`, in order, marked by `# ── Section ──` comment
 # ///
 """Load ../pkgs.py by path so tests can `from _load import pkgs`.
 
-pkgs.py is a single-file PEP 723 script, not a package; importlib by path is
-how the sibling project cc-picker does the same thing.
+pkgs.py is a single-file PEP 723 script, not a package; importlib by path.
 """
 from __future__ import annotations
 

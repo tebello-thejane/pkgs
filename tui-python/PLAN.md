@@ -4,7 +4,7 @@
 
 **Goal:** A single-file Textual application, `tui-python/pkgs-tui.py`, that implements every requirement in `../SPEC-tui.md` over the `pkgs --jsonl` contract in `../SPEC-pkgs.md` §6.
 
-**Architecture:** One PEP 723 script with five layers stacked bottom-up: pure helpers (time, paths, fuzzy ranking, sort keys), the data model plus JSONL event parser, the process layer that drives `pkgs`, clipboard and state-file adapters, and the Textual `App` that only composes those. Tests load the script as a module by path (the `cc-picker` sibling pattern) and drive the app headlessly with `App.run_test()`; a fake `pkgs` replayer in `../tui-fixtures/bin/pkgs` stands in for the real tool.
+**Architecture:** One PEP 723 script with five layers stacked bottom-up: pure helpers (time, paths, fuzzy ranking, sort keys), the data model plus JSONL event parser, the process layer that drives `pkgs`, clipboard and state-file adapters, and the Textual `App` that only composes those. Tests load the script as a module by path and drive the app headlessly with `App.run_test()`; a fake `pkgs` replayer in `../tui-fixtures/bin/pkgs` stands in for the real tool.
 
 **Tech Stack:** Python ≥ 3.11 (`tomllib`), Textual 8.x (8.2.8 verified on this box via `uvx`), Rich `Text` for cell styling, pytest + pytest-asyncio + pytest-textual-snapshot for tests, uv as the only runner.
 

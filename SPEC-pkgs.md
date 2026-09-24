@@ -534,8 +534,7 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
 ## 13. Open decisions, settled here
 
 - **Single file, not a package.** Both TUIs consume JSON over a pipe, so importability does
-  not matter; a single PEP 723 file is what the standing Python rule asks for, and it matches
-  the sibling project `cc-picker`.
+  not matter; a single PEP 723 file is what the standing Python rule asks for.
 - **apt shows requested packages only by default.** 351 rows is already the dominant source;
   1670 would bury everything else.
 - **Snap and apt times are refresh times.** Neither manager records first-install time in a
