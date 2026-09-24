@@ -37,6 +37,9 @@ def test_snapshot_id_and_label_validation():
 
 def test_write_and_list(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    # list_snapshots stamps snapshot times with machine-derived LOCAL_TZ; pin
+    # it so the NOW equality check is not environment-coupled.
+    monkeypatch.setattr(pkgs, "LOCAL_TZ", TZ)
     p = pkgs.write_snapshot(env(pk("snap", "glow", "2.1.1")), "a", now=NOW)
     assert p == tmp_path / "pkgs" / "snapshots" / "20260923T150000-a.json"
     pkgs.write_snapshot(env(), None, now=NOW - timedelta(days=3))

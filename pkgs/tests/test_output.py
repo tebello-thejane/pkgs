@@ -72,7 +72,30 @@ def test_sort_modes():
     assert ver[-1].version is None
 
 
-def test_table_piped_no_truncation():
+def test_sort_version_mixed_tokens_total_order():
+    # R06 regression: int/text token mixes must not raise TypeError.
+    rows = [pkg("s", f"p{i}", v) for i, v in enumerate(
+        ["v1.1.1", "5.37.0", "v5.37.0", "1:2.0", "1.0rc1", "1.0", "", None, "0.9"])]
+    ordered = pkgs.sort_packages(rows, "version")
+    assert ordered[-1].version is None
+    keys = [pkgs.version_key(p.version or "") for p in ordered[:-1]]
+    assert keys == sorted(keys)
+
+
+def test_sort_version_on_shipped_full_fixture():
+    # R06 regression: the shipped 499-package envelope contains both numeric
+    # and 'v'-prefixed versions; sorting it must not crash.
+    env = json.loads((pathlib.Path(__file__).resolve().parents[2]
+                     / "tui-fixtures" / "envelope-full.json").read_text())
+    rows = [pkgs.package_from_dict(d) for d in env["packages"]]
+    ordered = pkgs.sort_packages(rows, "version")
+    assert len(ordered) == len(rows)
+
+
+def test_table_piped_no_truncation(monkeypatch):
+    # Paths in ROWS are literal /home/wsl/... captures; pin HOME so the
+    # abbreviation assertion is not environment-coupled.
+    monkeypatch.setattr(pkgs, "HOME", "/home/wsl")
     text = pkgs.render_table(ROWS, ["name", "version", "source", "installed", "path"], width=None,
                              installed_fmt=lambda p: "–")
     lines = text.splitlines()
@@ -82,19 +105,19 @@ def test_table_piped_no_truncation():
 
 
 def test_table_narrow_terminal():
-    # Renderer does not shrink the header; the path column gets truncated to fit.
-    # First row contains "~/.cargo/bin/ekphos" which exceeds 40; expect "…" prefix.
-    text = pkgs.render_table(ROWS, ["name", "version", "source", "installed", "path"], width=40,
+    # With a width budget, the path column is left-truncated so every data
+    # line fits the budget; the long loose path gains a leading ellipsis.
+    width = 60
+    text = pkgs.render_table(ROWS, ["name", "version", "source", "installed", "path"], width=width,
                              installed_fmt=lambda p: "6d ago")
-    # Header is preserved; data rows are path-truncated.
     lines = text.splitlines()
     assert lines[0].startswith("NAME")
     data = lines[1:]
-    for ln in data:
-        # data rows may exceed width only because of an in-progress data path; what the renderer
-        # guarantees is that the path column itself fits
-        pass
+    assert all(len(ln.rstrip()) <= width for ln in data)
     assert any("…" in ln for ln in data)
+    # the ellipsis is leading truncation, not tail: the tail of the long path survives
+    long_row = next(ln for ln in data if "…" in ln and "ekphos" in ln)
+    assert long_row.endswith("bin/ekphos")
     # Pathological narrow case must still return something
     tiny = pkgs.render_table(ROWS, ["name", "version", "source", "installed", "path"], width=10, installed_fmt=lambda p: "–")
     assert tiny  # no exception

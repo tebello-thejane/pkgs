@@ -198,6 +198,14 @@ class TestBrew:
         assert fzf.extra["tap"] == "homebrew/core" and fzf.extra["linked"] is True
         assert fzf.commands == {"remove": "brew uninstall fzf", "upgrade": "brew upgrade fzf", "info": "brew info fzf"}
 
+    def test_cask_installed_record(self):
+        # R23 regression: an installed cask must parse, not AttributeError the
+        # whole adapter result. Casks carry `installed` as a version string.
+        cask = by_name(pkgs.BrewAdapter(ctx()).parse(self.raw()))["sublime-text"]
+        assert cask.version == "1.2.3" and cask.extra["kind"] == "casks"
+        assert cask.installed_at == pkgs.iso_from_epoch(1768383225)
+        assert cask.commands["remove"] == "brew uninstall --cask sublime-text"
+
     def test_ncurses_has_many_bins(self):
         nc = self._pick("ncurses")
         assert "clear" in nc.bins and "captoinfo" in nc.bins
@@ -391,14 +399,13 @@ class TestWebi:
                 "symlinks": s["symlinks"], "link_mtimes": s["link_mtimes"]}
 
     def _pick(self, name):
-        pk = by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
-        if name not in pk:
-            pytest.skip(f"webi `{name}` not installed on this box")
-        return pk[name]
+        # Fixtures are checked in; parse is pure, so no skip is warranted.
+        return by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))[name]
+
+    def _pick_any(self):
+        return by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
 
     def test_lsd_active_version_via_symlink(self):
-        if "lsd" not in json.loads(fixture("webi", "opt_entries.json")):
-            pytest.skip("lsd not installed on this box")
         lsd = self._pick("lsd")
         assert lsd.bins and lsd.path.startswith("/home/wsl/.local/bin/")
         assert lsd.origin == "webi" and lsd.extra["active"] is True
@@ -408,29 +415,18 @@ class TestWebi:
         assert lsd.commands["info"].startswith("ls -la ")
 
     def test_gh_has_two_versions_and_active_is_the_linked_one(self):
-        if "gh" not in json.loads(fixture("webi", "opt_entries.json")):
-            pytest.skip("gh not installed on this box")
         gh = self._pick("gh")
-        assert len(gh.extra["versions"]) >= 2
-
-    def _pick_any(self):
-        pk = by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
-        if not pk:
-            pytest.skip("no webi installs on this box")
-        return pk
+        assert gh.extra["versions"] == ["2.83.1", "2.100.0"]
+        assert gh.extra["active"] is True and gh.version == "2.100.0"
 
     def test_unlinked_version_falls_back_to_highest(self):
         raw = self.raw()
         raw["symlinks"] = {}
         raw["link_mtimes"] = {}
         pk = by_name(pkgs.WebiAdapter(ctx()).parse(raw))
-        if not pk:
-            pytest.skip("no webi installs on this box")
-        # pick any package and verify it either has empty bins or active=False on the fallback case
-        for p in pk.values():
-            if not p.bins:
-                assert p.extra["active"] is False
-                break
+        # with no launchers linked, every record falls back to the highest
+        # version and none reports an active install
+        assert pk and all(p.extra["active"] is False for p in pk.values())
 
     def test_bare_toolchain_dirs_ignored(self):
         pk = self._pick_any()

@@ -411,5 +411,13 @@
       }
     }
   ],
-  "casks": []
+  "casks": [
+    {
+      "token": "sublime-text",
+      "name": "Sublime Text",
+      "tap": "homebrew/cask",
+      "installed": "1.2.3",
+      "installed_time": 1768383225
+    }
+  ]
 }

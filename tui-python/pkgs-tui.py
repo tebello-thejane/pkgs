@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["textual"]
+# dependencies = ["textual>=8.2.8,<9"]
 # ///
 """pkgs-tui: full-screen browser over the pkgs inventory. Behaviour: ../SPEC-tui.md.
 
@@ -843,18 +843,6 @@ class PkgsTuiApp(App[None]):
             self.inventory.load_envelope(env)
         except SchemaMismatch as e:
             self.schema_error = str(e)
-
-    def _load_diff(self) -> None:
-        self.diff = None
-        self.diff_error = None
-        if self.runner is None:
-            return
-        try:
-            self.diff = self.runner.run_diff()
-        except NoSnapshot as e:
-            self.diff_error = str(e)
-        except (PkgsFailed, SchemaMismatch) as e:
-            self.diff_error = str(e)
 
     def start_live(self) -> None:
         if self.runner is None:

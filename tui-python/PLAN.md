@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Every `.py` file starts with `#!/usr/bin/env -S uv run --script` and a `# /// script` block; it is `chmod +x` and invoked as `./path/file.py`. Never `python x.py`, never `pip`, never a virtualenv.
-- App dependencies: exactly `["textual"]`. Test dependencies: `["pytest", "pytest-asyncio", "pytest-textual-snapshot", "textual"]`.
+- App dependencies: exactly `["textual>=8.2.8,<9"]` (bounded: 8.2.8 is the verified version). Test dependencies: `["pytest", "pytest-asyncio", "pytest-textual-snapshot", "textual>=8.2.8,<9"]`.
 - `requires-python = ">=3.11"` everywhere.
 - The TUI never executes a `commands.*` string, never parses a package manager, never edits `~/.config/pkgs/config.toml` (SPEC-tui §2).
 - JSON schema accepted: `1` only; any other value is reported as `pkgs schema N, this TUI speaks 1` (SPEC-tui §4.6).

@@ -623,19 +623,32 @@ class BrewAdapter(Adapter):
         out: list[Package] = []
         for kind in ("formulae", "casks"):
             for f in data.get(kind, []):
-                name = f["name"] if kind == "formulae" else f.get("token", f.get("name"))
-                inst = (f.get("installed") or [{}])[0]
-                version = f.get("installed") if kind == "casks" else inst.get("version")
+                if kind == "casks":
+                    # Casks serialise `installed` as a version string and carry
+                    # the install time in a separate `installed_time` field.
+                    name = f.get("token", f.get("name"))
+                    version = f.get("installed")
+                    t = f.get("installed_time")
+                    requested = True
+                    linked = None
+                else:
+                    name = f["name"]
+                    inst = (f.get("installed") or [{}])[0]
+                    version = inst.get("version")
+                    t = inst.get("time")
+                    requested = bool(inst.get("installed_on_request", True))
+                    linked = f.get("linked_keg")
                 cellar = f"{prefix}/Cellar/{name}/"
                 bins = sorted(os.path.basename(p) for p, real in raw["bin_links"].items() if real.startswith(cellar))
-                t = inst.get("time")
                 out.append(Package(
                     name=name, version=version if isinstance(version, str) else None, source=self.id, scope=self.scope,
                     path=f"{prefix}/bin/{bins[0]}" if bins else f"{prefix}/Cellar/{name}", bins=bins,
                     installed_at=iso_from_epoch(t) if t else None, installed_at_basis="manager" if t else "unknown",
-                    requested=bool(inst.get("installed_on_request", True)), origin=f.get("tap"),
-                    commands=self.cmds(remove=f"brew uninstall {name}", upgrade=f"brew upgrade {name}", info=f"brew info {name}"),
-                    extra={"tap": f.get("tap"), "linked": f.get("linked_keg") is not None},
+                    requested=requested, origin=f.get("tap"),
+                    commands=self.cmds(remove=f"brew uninstall --cask {name}" if kind == "casks" else f"brew uninstall {name}",
+                                       upgrade=f"brew upgrade --cask {name}" if kind == "casks" else f"brew upgrade {name}",
+                                       info=f"brew info --cask {name}" if kind == "casks" else f"brew info {name}"),
+                    extra={"tap": f.get("tap"), "linked": linked is not None, "kind": kind},
                 ))
         return out
 
@@ -955,7 +968,9 @@ WEBI_DIR_RE = re.compile(r"^(?P<name>.+?)-v(?P<version>\d[^/]*)$")
 
 
 def version_key(v: str) -> tuple:
-    return tuple(int(x) if x.isdigit() else x for x in re.split(r"[.\-+]", v))
+    # Tagged tokens keep the comparison a total order: bare ints and text never meet.
+    return tuple((0, int(p)) if p.isdigit() else (1, p.lower())
+                 for p in re.split(r"[^0-9A-Za-z]+", v) if p)
 
 
 def symlinks_in(dirs: Iterable[str]) -> tuple[dict[str, str], dict[str, float]]:

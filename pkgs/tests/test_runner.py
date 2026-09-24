@@ -4,6 +4,7 @@
 # dependencies = ["pytest"]
 # ///
 """Runner: concurrency, error isolation, loose-last ordering, claimed set."""
+import os
 import pathlib
 import sys
 import time
@@ -98,10 +99,11 @@ def test_loose_runs_last_with_claimed_paths():
     sources, packages = pkgs.run_adapters([FakeLoose(c), Good(c)], c, on_source=on_source)
     assert order[-1] == "loose"
     loose = [p for p in packages if p.source == "loose"][0]
-    expected = sorted({"/x/bin/a", "/x/bin/b",
-                       "/home/wsl/.local/bin/a", "/home/wsl/.local/bin/b",
-                       "/usr/local/bin/a", "/usr/local/bin/b",
-                       "/home/wsl/bin/a", "/home/wsl/bin/b"})
+    # Derived from the context's own home and configured loose dirs, not
+    # hardcoded /home/wsl paths, so the test is machine-independent.
+    dirs = [pkgs.expand(d) for d in c.config.loose_dirs]
+    expected = sorted({"/x/bin/a", "/x/bin/b"} |
+                      {os.path.join(d, b) for d in dirs for b in ("a", "b")})
     assert loose.name == "claimed:" + ",".join(expected)
 
 

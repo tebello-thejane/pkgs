@@ -32,7 +32,10 @@ def test_window_and_order():
     assert "unknown" not in [p.name for p in pkgs.recent_packages(ROWS, timedelta(days=3650), now=NOW)]
 
 
-def test_absolute_time():
+def test_absolute_time(monkeypatch):
+    # LOCAL_TZ is machine-derived; pin it so the expectation is not
+    # environment-coupled (the review ran this at UTC−04:00 and it failed).
+    monkeypatch.setattr(pkgs, "LOCAL_TZ", TZ)
     assert pkgs.absolute_time("2026-09-23T10:44:42+02:00") == "23 Sep 10:44"
     assert pkgs.absolute_time(None) == "–"
 

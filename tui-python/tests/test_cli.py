@@ -57,7 +57,7 @@ def test_main_returns_four_when_pkgs_missing(tmp_path):
 def test_script_is_executable_with_pep723_header():
     text = SCRIPT.read_text().splitlines()
     assert text[0] == "#!/usr/bin/env -S uv run --script"
-    assert text[1] == "# /// script" and 'dependencies = ["textual"]' in text[3]
+    assert text[1] == "# /// script" and 'dependencies = ["textual>=8.2.8,<9"]' in text[3]
     assert os.access(SCRIPT, os.X_OK)
 
 
