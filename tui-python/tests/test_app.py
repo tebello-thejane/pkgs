@@ -272,5 +272,65 @@ async def test_tab_left_right_move_focus_between_table_and_sidebar(tmp_path):
         assert app.focused is table(app)
 
 
+# ─────────── Task 9: filter bar ───────────
+
+
+async def test_slash_focuses_filter_and_typing_filters_ranked(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("slash")
+        await pilot.pause()
+        assert app.focused is app.query_one("#filter", Input)
+        await pilot.press("c", "o", "d")
+        await pilot.pause()
+        ns = names(app)
+        # codeburn is a prefix match; com.vscodium.codium is a subsequence match.
+        assert "codeburn" in ns
+        # Filter actually narrowed the table
+        assert 0 < len(ns) < 500
+
+
+async def test_filter_matches_bins_not_only_name(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # 'npx' matches the npm/npx entry by bin
+        await pilot.press("slash", "n", "p", "x")
+        await pilot.pause()
+        assert "npm" in names(app)
+
+
+async def test_escape_in_filter_clears_and_refocuses_table(tmp_path):
+    app = make_app(tmp_path, query="ekp")
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        assert "ekphos" in names(app)
+        # focus filter then press escape to clear
+        await pilot.press("slash", "escape")
+        await pilot.pause()
+        assert app.query == ""
+        assert table(app).row_count > 1
+        assert app.focused is table(app)
+
+
+async def test_enter_in_filter_keeps_query_and_moves_focus(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("slash", "e", "k", "p", "enter")
+        await pilot.pause()
+        assert app.query == "ekp" and "ekphos" in names(app) and app.focused is table(app)
+
+
+async def test_typing_x_in_filter_does_not_copy(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("slash", "x")
+        await pilot.pause()
+        assert app.clip.texts == [] and app.query == "x"
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v", "-o", "asyncio_mode=auto", *sys.argv[1:]]))

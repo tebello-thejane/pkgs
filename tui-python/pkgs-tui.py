@@ -711,6 +711,8 @@ class PkgsTuiApp(App[None]):
         Binding("S", "toggle_sidebar", "Sidebar"),
         Binding("a", "enable_all_sources", "All sources", show=False),
         Binding("tab", "focus_toggle", "Sidebar/table", show=False, priority=True),
+        Binding("slash", "focus_filter", "Filter"),
+        Binding("escape", "escape", "Back", show=False),
         Binding("r", "refresh", "Refresh"),
         Binding("q", "quit", "Quit"),
     ]
@@ -905,7 +907,7 @@ class PkgsTuiApp(App[None]):
     def _render_header(self) -> None:
         h = self.query_one("#header", Static)
         from_cache = self.inventory.from_cache
-        total = len(self.inventory.rows())
+        total = len(self.visible_rows())
         if from_cache and self.inventory.generated_at is not None:
             age = relative_time(self.inventory.generated_at, self.now(), self.glyphs)
             badge = f"cached {age}"
@@ -1091,3 +1093,33 @@ class PkgsTuiApp(App[None]):
         self.state.sidebar = not self.state.sidebar
         self._save_state()
         self._apply_layout()
+
+    def action_focus_filter(self) -> None:
+        self.query_one("#filter", Input).focus()
+
+    async def action_escape(self) -> None:
+        inp = self.query_one("#filter", Input)
+        sidebar = self.query_one("#sources", SourcesSidebar)
+        if self.focused is inp:
+            inp.value = ""
+            self.query = ""
+            self.query_one("#table", DataTable).focus()
+        elif self.focused is sidebar:
+            self.query_one("#table", DataTable).focus()
+            return
+        elif self.view != "all":
+            await self.set_view("all")
+            return
+        await self.refresh_all()
+
+    async def on_input_changed(self, event: Input.Changed) -> None:
+        self.query = event.value
+        await self.refresh_all()
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self.query_one("#table", DataTable).focus()
+
+    async def set_view(self, view: str) -> None:
+        self.view = view
+        self._set_columns()
+        await self.refresh_all()
