@@ -744,15 +744,19 @@ class PkgsTuiApp(App[None]):
                 event.stop()
         elif event.key == "j":
             self.action_cursor_down()
+            self._anchor_key = None
             event.stop()
         elif event.key == "k":
             self.action_cursor_up()
+            self._anchor_key = None
             event.stop()
         elif event.key == "g":
             self.action_cursor_first()
+            self._anchor_key = None
             event.stop()
         elif event.key == "G":
             self.action_cursor_last()
+            self._anchor_key = None
             event.stop()
 
     def __init__(self, runner: PkgsRunner | None, clipboard: Any, options: Options | None = None,
@@ -786,7 +790,11 @@ class PkgsTuiApp(App[None]):
         self.last_toast: str | None = None
         self._row_index: dict[tuple[str, str], Package] = {}
         self._refresh_worker_running = False
-        self._preserve_selection = False
+        # (source, name) key to restore as the cursor target across renders
+        # until the user moves the cursor or the anchor row is no longer visible.
+        # Set by `r` (refresh) and `s` (cycle sort). Cleared by user cursor movement.
+        self._anchor_key: tuple[str, str] | None = None
+        self._programmatic_cursor = False
 
     def compose(self) -> ComposeResult:
         if self.not_found_hint is not None:
@@ -991,29 +999,38 @@ class PkgsTuiApp(App[None]):
 
     async def _render_table(self) -> None:
         tbl = self.query_one("#table", DataTable)
-        previous_key = self.selected_key() if self._preserve_selection else None
-        self._preserve_selection = False
+        anchor = self._anchor_key
+        visible = self.visible_rows()
+        new_keys = {p.key for p in visible}
+        # If the anchor row is no longer in the visible set (e.g. filtered out),
+        # give up on the anchor and let the cursor fall where it may.
+        if anchor is not None and anchor not in new_keys:
+            self._anchor_key = None
         tbl.clear()
         self._row_index = {}
         diff_map = {r.package.key: r for r in self.diff_rows()}
-        for p in self.visible_rows():
-            cells = [
-                p.name,
-                str(p.version) if p.version else self.glyphs.dash,
-                p.source,
-            ]
+        for p in visible:
+            t_name = Text(p.name)
+            t_ver = Text(str(p.version) if p.version else self.glyphs.dash, no_wrap=True)
+            t_src = Text(p.source)
             if self.view == "diff":
                 dr = diff_map.get(p.key)
-                cells.append(dr.label if dr else self.glyphs.dash)
+                t_change = Text(dr.label if dr else self.glyphs.dash, no_wrap=True)
             else:
-                cells.append(relative_time(p.installed_at, self.now(), self.glyphs))
-            cells.append(abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis))
-            tbl.add_row(*cells, key=row_key(p.key))
+                t_change = Text(relative_time(p.installed_at, self.now(), self.glyphs), no_wrap=True)
+            t_path = Text(abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis), no_wrap=True)
+            tbl.add_row(t_name, t_ver, t_src, t_change, t_path, key=row_key(p.key))
             self._row_index[p.key] = p
-        if previous_key is not None and previous_key in self._row_index:
-            new_row_idx = next((i for i, p in enumerate(self.visible_rows()) if p.key == previous_key), None)
-            if new_row_idx is not None:
+        # Restore the anchor cursor so the highlighted row stays put
+        # across the multiple renders a refresh triggers, and across sort cycles.
+        if self._anchor_key is not None:
+            new_row_idx = next((i for i, p in enumerate(visible) if p.key == self._anchor_key), None)
+            if new_row_idx is not None and tbl.cursor_row != new_row_idx:
+                # mark the move as programmatic so the RowHighlighted it triggers
+                # doesn't clear the anchor we're in the middle of restoring.
+                self._programmatic_cursor = True
                 tbl.move_cursor(row=new_row_idx)
+                self._programmatic_cursor = False
 
     def _render_details(self) -> None:
         d = self.query_one("#details", Static)
@@ -1088,8 +1105,6 @@ class PkgsTuiApp(App[None]):
         self._apply_layout()
 
     def action_refresh(self) -> None:
-        import sys
-        sys.stderr.write(f"DBG action_refresh: preserve_before={self._preserve_selection}\n")
         if self.runner is None:
             return
         self.workers.cancel_group(self, "pkgs")
@@ -1097,8 +1112,11 @@ class PkgsTuiApp(App[None]):
         if self.view == "diff":
             self._load_diff()
         self.start_live()
-        self._preserve_selection = True
-        sys.stderr.write(f"DBG action_refresh: preserve_after={self._preserve_selection}\n")
+        # Anchor on the currently-selected package so every render in this
+        # refresh round places the cursor on the same row.
+        anchor = self.selected_key()
+        if anchor is not None:
+            self._anchor_key = anchor
 
     def action_quit(self) -> None:
         self.exit(return_code=4 if self.not_found_hint is not None else 0)
@@ -1314,10 +1332,19 @@ class PkgsTuiApp(App[None]):
     def on_data_table_row_selected(self, event) -> None:
         self.action_toggle_details()
 
+    def on_data_table_row_highlighted(self, event) -> None:
+        # Any cursor movement by the user invalidates the post-refresh anchor;
+        # future renders must follow the cursor, not try to restore it.
+        if getattr(self, "_programmatic_cursor", False):
+            return
+        self._anchor_key = None
+
     async def action_cycle_sort(self) -> None:
         self.state.sort[self.view] = next_sort(self.current_sort)
         self._save_state()
-        self._preserve_selection = True
+        anchor = self.selected_key()
+        if anchor is not None:
+            self._anchor_key = anchor
         await self.refresh_all()
 
 # ───────────────────────── command line (SPEC-tui §9) ─────────────────────────
