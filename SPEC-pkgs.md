@@ -91,6 +91,11 @@ Single executable `pkgs`. One PEP 723 script, stdlib only, `requires-python = ">
 `~/.local/bin/pkgs`; it then appears in its own `loose` listing pointing at the dev tree,
 which is correct.
 
+**Default subcommand.** `pkgs` with no subcommand and `pkgs --flag` (no subcommand) both
+run `pkgs list`. `pkgs QUERY…` does NOT: any first argument that is not a registered
+subcommand (`list`, `which`, `recent`, `sources`, `snapshot`, `diff`, `cmd`) is an argparse
+usage error (exit 2). Filter the `list` view with `pkgs list QUERY…`.
+
 ```
 pkgs [list] [QUERY…] [--source S[,S…]] [--all-apt] [--sort name|installed|source|version]
                      [--wide] [--json | --jsonl] [--cached] [--probe-versions]

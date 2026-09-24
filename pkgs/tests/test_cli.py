@@ -50,7 +50,10 @@ def test_cmd_cmd_outputs_and_exit_codes(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == {"name": "glow", "source": "snap", "action": "remove", "command": "sudo snap remove glow"}
 
 
-def test_main_routes_bare_query_to_list(monkeypatch):
+def test_main_routes_bare_invocation_to_list(monkeypatch):
+    # `pkgs` (no args) and `pkgs --json` both default to `pkgs list`. `pkgs <query>`
+    # does NOT — an unknown first argument is an argparse error, not a
+    # silently-filtered list. Filter via `pkgs list <query>`.
     seen = {}
 
     def fake_list(args, ctx):
@@ -59,9 +62,20 @@ def test_main_routes_bare_query_to_list(monkeypatch):
         return 0
 
     monkeypatch.setattr(pkgs, "cmd_list", fake_list)
-    assert pkgs.main(["glow"]) == 0 and seen["q"] == ["glow"]
     assert pkgs.main([]) == 0 and seen["q"] == []
     assert pkgs.main(["--json"]) == 0 and seen["json"] is True and seen["q"] == []
+    assert pkgs.main(["list", "glow"]) == 0 and seen["q"] == ["glow"]
+
+
+def test_main_rejects_unknown_subcommand():
+    # `pkgs ls` used to be silently treated as `pkgs list ls` (filter substring
+    # "ls"). That was a footgun; now argparse exits with code 2 on choice error.
+    with pytest.raises(SystemExit) as ei:
+        pkgs.main(["ls"])
+    assert ei.value.code == 2
+    with pytest.raises(SystemExit) as ei:
+        pkgs.main(["glow"])
+    assert ei.value.code == 2
 
 
 def test_main_config_error_exits_1(tmp_path, capsys):

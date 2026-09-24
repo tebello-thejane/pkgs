@@ -1384,14 +1384,6 @@ def cmd_sources(args: argparse.Namespace, ctx: Context) -> int:
     return rc
 
 
-def cmd_which(args, ctx): raise NotImplementedError  # Task 17
-def cmd_recent(args, ctx): raise NotImplementedError  # Task 18
-def cmd_snapshot(args, ctx): raise NotImplementedError  # Task 19
-def cmd_diff(args, ctx): raise NotImplementedError  # Task 19
-def cmd_cmd(args, ctx): raise NotImplementedError  # Task 20
-def cmd_smoke(ctx): raise NotImplementedError  # Task 20
-
-
 # ── cmd / smoke ──────────────────────────────────────────────────────────────
 
 
@@ -1698,11 +1690,10 @@ def cmd_which(args: argparse.Namespace, ctx: Context) -> int:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
-SUBCOMMANDS = ("list", "which", "recent", "sources", "snapshot", "diff", "cmd")
-
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="pkgs", description="One inventory over every package manager on this box.",
+    p = argparse.ArgumentParser(prog="pkgs", description="One inventory over every package manager on this box. "
+                                "`pkgs` with no subcommand is shorthand for `pkgs list`.",
                                 epilog="Install times for apt and snap are last install/refresh times (see SPEC-pkgs.md §13).")
     p.add_argument("--version", action="version", version=f"pkgs {VERSION}")
     p.add_argument("--config", type=Path, default=None, help="config.toml path (default $XDG_CONFIG_HOME/pkgs/config.toml)")
@@ -1754,8 +1745,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in SUBCOMMANDS and not argv[0].startswith("-"):
-        argv.insert(0, "list")
+    # `pkgs` (no args) and `pkgs --flag` (no subcommand) both default to `list`.
+    # `pkgs foo` does NOT: anything other than the registered subcommands is an
+    # argparse error, not a silently-filtered list. `pkgs list foo` is how you
+    # filter by name/bins/source.
     if not argv or (argv[0].startswith("-") and argv[0] not in ("--version", "-h", "--help", "--smoke", "--config")):
         argv.insert(0, "list")
     parser = build_parser()
