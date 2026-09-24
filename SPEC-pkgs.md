@@ -2,7 +2,9 @@
 
 **Status:** approved design, 23 September 2026.
 **Implementation plan:** `pkgs/PLAN.md`.
-**Consumers:** `SPEC-tui.md` (the Python and Rust TUIs). They speak to pkgs only through the JSON contract in §6.
+**Consumers:** `SPEC-tui.md` (the Python and Rust TUIs). They speak to pkgs only by running it
+and reading its JSON (§6). They never read pkgs's files (`last.json`, the run store, snapshots)
+directly (§13).
 
 ## 1. Problem
 
@@ -24,6 +26,17 @@ where a given binary came from, and nothing says what was installed an hour ago.
 | loose files in `/usr/local/bin` | 18 | |
 | go bin | 0 | |
 
+Nothing notices, either, when the same program has been installed twice by different routes.
+PATH then runs one copy and hides the other, and an upgrade through the hidden route silently
+changes nothing. On 24 September 2026 the box held three such commands, each with a standalone
+binary in `~/.local/bin` (first on PATH, `.bashrc` line 152) hiding a manager's copy:
+
+| command | copy that runs | copy it hides |
+|---|---|---|
+| `stack` | `~/.local/bin/stack` 2.15.1 | apt `haskell-stack` 2.9.3.1 at `/usr/bin/stack` |
+| `fzf` | `~/.local/bin/fzf` 0.71.0 | brew `fzf` 0.74.4, installed as a dependency of `forgit`, which calls `fzf` by name and so runs the 0.71.0 copy |
+| `zoxide` | `~/.local/bin/zoxide` 0.9.8 | cargo `zoxide` 0.9.9; `cargo install` upgraded a copy the shell never runs |
+
 UniGetUI does this on Windows. pkgs does the inventory half on Linux; the TUIs in
 `SPEC-tui.md` do the browsing half.
 
@@ -40,6 +53,10 @@ UniGetUI does this on Windows. pkgs does the inventory half on Linux; the TUIs i
 5. Machine-readable output (`--json`, `--jsonl`) stable enough for two independent TUIs to
    build on.
 6. New sources can be added by the user in a TOML file without touching code.
+7. `pkgs duplicates` answers "what have I installed more than once, and which copy runs": every
+   command that more than one installed copy puts on the box, with the copy PATH selects
+   marked and every other copy marked shadowed or off PATH (§5.8, §6.6). pkgs reports; it never
+   decides which copy should stay.
 
 ## 3. Non-goals
 
@@ -92,8 +109,8 @@ which is correct.
 
 **Default subcommand.** `pkgs` with no subcommand and `pkgs --flag` (no subcommand) both
 run `pkgs list`. `pkgs QUERY…` does NOT: any first argument that is not a registered
-subcommand (`list`, `which`, `recent`, `sources`, `snapshot`, `diff`, `cmd`) is an argparse
-usage error (exit 2). Filter the `list` view with `pkgs list QUERY…`.
+subcommand (`list`, `which`, `recent`, `sources`, `snapshot`, `diff`, `cmd`, `duplicates`) is
+an argparse usage error (exit 2). Filter the `list` view with `pkgs list QUERY…`.
 
 ```
 pkgs [list] [QUERY…] [--source S[,S…]] [--all-apt] [--sort name|installed|source|version]
@@ -101,9 +118,10 @@ pkgs [list] [QUERY…] [--source S[,S…]] [--all-apt] [--sort name|installed|so
 pkgs which BIN…           [--json]
 pkgs recent [--since DUR] [--source S] [--json]         DUR: 90m, 24h, 7d, 3w (default 7d)
 pkgs sources              [--json]
-pkgs snapshot [--label L] [--json]
-pkgs diff [--since DUR|DATE|LABEL|ID] [--json]
+pkgs snapshot [--label L] [--cached | --run ID] [--json]
+pkgs diff [--since DUR|DATE|LABEL|ID] [--cached | --run ID] [--json]
 pkgs cmd (remove|upgrade|info) NAME [--source S]
+pkgs duplicates [QUERY…] [--source S[,S…]] [--wide] [--json] [--cached] [--probe-versions]
 pkgs --version | --help
 ```
 
@@ -127,6 +145,16 @@ the given adapter ids. `--all-apt` includes apt packages that are not in
 
 `--cached` prints the last completed run from `$XDG_CACHE_HOME/pkgs/last.json` without
 running adapters; exit 3 if none. Every successful full run overwrites `last.json`.
+`list --cached --json` is the only supported way for a consumer to read the cache, and it
+returns the stored envelope's own `generated_at`, `host`, `run_id`, `options`, `sources`
+and `duplicates`, never values from the current process (review R13). A TUI's "cached 2h ago"
+badge depends on it. Packages pass through the §6.2 `instance_id` fill-in, and `QUERY`,
+`--source` and `--sort` filter only `packages`.
+
+In table mode (not `--json`/`--jsonl`), when the data has one or more duplicate groups (§6.6),
+pkgs prints one extra line to stderr after the table: `pkgs: N commands are installed more
+than once; see pkgs duplicates`. It is a pointer, not an error, and does not change the exit
+code.
 
 ### 5.2 `which`
 
@@ -143,6 +171,12 @@ attribution (§8.11) apply. Prints the chain and the matched record, or the ambi
 with `--json`, `{"bin", "found", "chain": [...], "package": <Package>|null, "attribution": "…",
 "candidates": [...]}` (`candidates` present only when ambiguous). Exit 1 if any `BIN` is not on
 PATH.
+
+When `BIN` is a duplicate command (§6.6), the text output lists every other copy after the
+match, one line each: `also installed (<state>): <source> <name> <version>  <path>`. With
+`--json` the result gains `"duplicates": <DuplicateGroup>` for that command (absent when `BIN`
+is not a duplicate). `which` and `duplicates` share one resolution, so they can never disagree
+on which copy runs.
 
 ### 5.3 `recent`
 
@@ -164,12 +198,21 @@ never withheld, but its per-source `error` fields say what was not observed, and
 reports `"complete": false` with an `errors` map so a consumer never treats an incomplete
 snapshot as a full one implicitly.
 
+**What they act on.** By default both run a fresh inventory. `--cached` uses `last.json`,
+and `--run ID` uses the run store entry for that run (§6.1). Neither collects anything. This
+is how a consumer diffs or snapshots the data it is showing instead of a newer observation
+it has not seen: a TUI showing the stream of run `ID` passes `--run ID`, and one still
+showing the cache passes `--cached`. A snapshot made this way is stamped with the envelope's
+`generated_at`, not the time it was written, so its timestamp dates the observation it holds
+and baseline selection by time stays correct. A snapshot never overwrites an existing file.
+An unknown or pruned run id exits 3 (`pkgs: run ID is no longer in the run store`).
+
 `diff` picks a baseline: the newest snapshot whose timestamp is `<= now - DUR` (or `<= DATE`),
-or the snapshot with that `LABEL`/`ID`; with no `--since`, the newest snapshot. It then runs a
-fresh inventory and compares only the sources that were **successfully observed on both
+or the snapshot with that `LABEL`/`ID`; with no `--since`, the newest snapshot. It then
+obtains the current side (fresh, `--cached` or `--run ID`) and compares only the sources that were **successfully observed on both
 sides** — a source that is disabled, unavailable, errored, or altogether missing from either
 snapshot is excluded from `ADDED`/`REMOVED`/`CHANGED` and listed instead under `NOT COMPARED`
-(§6.1's `unobserved`). A source that cannot be observed must never be translated into
+(`unobserved` in the JSON below). A source that cannot be observed must never be translated into
 uninstallations, and a source that only just recovered must never be translated into mass
 installations. A differing collection scope between the two snapshots (`--all-apt`,
 `--probe-versions`) is reported separately (`scope_changed`) and excludes only the affected
@@ -192,7 +235,7 @@ JSON shapes (consumed by the TUIs):
  "changed": [ {"before": <Package>, "after": <Package>}, ... ]}
 ```
 
-`added`/`removed` are sorted by `(source, name)`; `changed` by the `after` key. `before` and
+`added`/`removed` are sorted by `(source, instance_id)` (§6.2); `changed` by the `after` key. `before` and
 `after` are the full §6.2 records from the baseline and the fresh run respectively.
 
 ### 5.6 `cmd`
@@ -207,7 +250,47 @@ Ambiguous `NAME` (same name in two sources) requires `--source`; exit 1 otherwis
 | 0 | success |
 | 1 | usage error, unknown package, `which` miss |
 | 2 | completed, but at least one adapter failed (its error is in `sources[]`; table still prints) |
-| 3 | no data: no cache for `--cached`, no snapshot for `diff` |
+| 3 | no data: no cache for `--cached`, no snapshot for `diff`, an unknown or pruned `--run` id, a cache with no `duplicates` object for `duplicates --cached` |
+
+A duplicate command is information, not a failure: finding duplicates never changes the exit
+code.
+
+### 5.8 `duplicates`
+
+Runs a full inventory (or reads the cache with `--cached`) and prints every duplicate group
+from §6.6, one row per copy, grouped by command:
+
+```
+COMMAND  STATE     SOURCE  VERSION    PATH
+fzf      runs      loose   –          ~/.local/bin/fzf
+         shadowed  brew    0.74.4     /home/linuxbrew/.linuxbrew/bin/fzf
+stack    runs      loose   –          ~/.local/bin/stack
+         shadowed  apt     2.9.3.1-1  /usr/bin/stack
+zoxide   runs      loose   –          ~/.local/bin/zoxide
+         shadowed  cargo   0.9.9      ~/.cargo/bin/zoxide
+```
+
+- Groups are sorted by command; within a group the copy that runs comes first, then shadowed
+  copies in PATH order, then off-PATH copies by path.
+- `SOURCE` is `–` for a copy no adapter knows about (§6.6). `VERSION` is `–` when unknown,
+  which is the normal case for a `loose` copy (§13).
+- `QUERY` words are case-insensitive substrings matched against the command name; all must
+  match. `--source S` keeps every group that has at least one copy from `S`, and keeps the
+  whole group, so it still shows what hides or is hidden by that copy. `--wide` and width
+  handling are as for `list`.
+- The text output ends with one line naming the number of PATH entries the resolution used;
+  `--json` prints the §6.6 `Duplicates` object itself, including the full `path` list.
+- `--probe-versions` runs `<path> --version` (2 s timeout per file) only for `loose` copies that
+  belong to a group, and fills their `version`; `list --probe-versions` keeps its broader
+  meaning. It is opt-in for the same reason as §13's loose versions: it executes foreign code.
+- `--cached` prints the `duplicates` object stored in `last.json`, computed against the PATH of
+  the run that wrote it; its `path` list says which PATH that was. A cache written before this
+  object existed has none: exit 3 with `pkgs: cache has no duplicate data; run pkgs duplicates
+  without --cached`.
+- No duplicates: prints `no command is installed more than once` and exits 0.
+- Acting on a copy uses that copy's own package record: every inventoried copy carries its
+  `source` and `instance_id` (§6.6), which identify exactly one row and so exactly one set of
+  `commands` (§6.2). pkgs never suggests which copy to remove.
 
 ## 6. JSON contract (schema 1)
 
@@ -222,11 +305,29 @@ Consumers depend on this section. Additive changes bump nothing; renames or remo
   "generated_at": "2026-09-23T15:40:12+02:00",
   "host": "wsl-box",
   "pkgs_version": "0.1.0",
+  "run_id": "20260923T154012-3f9a1c2e",
   "options": {"all_apt": false, "probe_versions": false},
   "sources": [ <Source>, ... ],
-  "packages": [ <Package>, ... ]
+  "packages": [ <Package>, ... ],
+  "duplicates": <Duplicates>
 }
 ```
+
+`run_id` names the collection run that produced the envelope: `<YYYYMMDDTHHMMSS>-<8 hex>`,
+the local start time plus a random suffix, so two runs in the same second differ. It is
+additive, absent in older envelopes, and carried unchanged into the cache and into any
+snapshot made from the run.
+
+**Run store.** Every collection run, complete or not, writes its envelope atomically to
+`$XDG_CACHE_HOME/pkgs/runs/<run_id>.json`. pkgs keeps the ten most recent and prunes older
+ones on write. This is separate from `last.json`, which is written only by complete runs. A
+run store entry is the exact observation, source errors included, which is what a consumer
+needs to diff or snapshot the data it is showing (§5.5). A consumer never reads either file
+directly; it asks pkgs (§13).
+
+`duplicates` (§6.6) is additive: absent in envelopes written before it existed. A consumer
+treats absence as "not computed", never as "no duplicates". In `--json` output of `list` and
+`recent`, `duplicates` always describes the whole run, not the filtered rows.
 
 `options` records the collection scope used for this run (additive field; absent in envelopes
 written before this field existed, which `diff` treats as the CLI defaults). It exists so `diff`
@@ -258,12 +359,14 @@ persisted as the new "cached" baseline.
     "upgrade": "sudo snap refresh glow",
     "info":    "snap info glow"
   },
-  "extra": {"rev": "1058", "publisher": "charmbracelet"}
+  "extra": {"rev": "1058", "publisher": "charmbracelet"},
+  "instance_id": "glow"
 }
 ```
 
 | field | type | rule |
 |---|---|---|
+| `instance_id` | string | identity of this installed instance within its source; see below. Always present in anything pkgs emits. |
 | `name` | string | manager's own package name |
 | `version` | string or null | manager's version string, untouched; null when unknown |
 | `source` | string | adapter id (§8) |
@@ -290,9 +393,15 @@ selection, and ownership everywhere is `(source, instance_id)`:
 | `apt` | `"<name>:<arch>"` when `extra.arch` is set, else `name` |
 | every other adapter | `name` |
 
-`instance_id` is derived from fields every record already carries (§8), so old envelopes and
-snapshots need no migration and no schema bump. Both TUIs and `pkgs.py` itself compute it the
-same way (`instance_id()` / `Package.key` in the TUI) rather than storing it as a field.
+pkgs computes `instance_id` and emits it in every record. That computation happens only in
+pkgs. A consumer reads the field and never derives it: the per-source rules above are adapter
+knowledge, which `SPEC-tui.md` §2 keeps out of the TUIs, and a rule copied into two TUIs drifts.
+The field is appended at the end of the record, an additive change.
+
+Envelopes written before the field existed (an old `last.json`, an old snapshot) lack it.
+Every value it depends on is already in the record, so pkgs fills `instance_id` in when it
+reads such an envelope, before using it (`diff`) or re-emitting it (`--cached`). No stored
+file needs migrating, and no consumer ever sees a record without the field.
 
 ### 6.3 Commands are strings, never executed
 
@@ -323,14 +432,83 @@ run exits 2.
 One JSON object per line, in completion order:
 
 ```
-{"event":"start","schema":1,"generated_at":"…","sources":[{"id":"apt","label":"APT","available":true,"enabled":true}, …]}
+{"event":"start","schema":1,"generated_at":"…","run_id":"20260923T154012-3f9a1c2e","options":{…},"sources":[{"id":"apt","label":"APT","available":true,"enabled":true}, …]}
 {"event":"source","source":<Source>,"packages":[<Package>, …]}
 {"event":"source","source":<Source>,"packages":[…]}
 …
-{"event":"end","exit":0}
+{"event":"end","exit":0,"duplicates":<Duplicates>}
 ```
 
-The `start` event lets a consumer draw every source row immediately in a pending state.
+The `start` event lets a consumer draw every source row immediately in a pending state. Its
+`run_id` names the run store entry (§6.1) the run writes before emitting `end`. From `end`
+onward, `pkgs diff --run ID` and `pkgs snapshot --run ID` act on exactly the data the stream
+delivered.
+
+`duplicates` rides on `end` because it can only be computed once every source, `loose`
+included, has reported. It is an added key on an existing event, not a new event kind, so a
+consumer that predates it ignores it and is unaffected.
+
+### 6.6 `Duplicates`
+
+A **duplicate command** is a command name that two or more distinct installed copies put on
+the box. The object records, for each such command, which copy PATH selects and what happens
+to every other copy.
+
+```json
+{
+  "path": ["/home/wsl/.local/bin", "/home/wsl/.opencode/bin", "/home/wsl/.cargo/bin", "…"],
+  "complete": true,
+  "groups": [
+    {
+      "command": "zoxide",
+      "runs": "/home/wsl/.local/bin/zoxide",
+      "copies": [
+        {"path": "/home/wsl/.local/bin/zoxide", "also_via": [], "state": "runs", "path_index": 0,
+         "source": "loose", "instance_id": "/home/wsl/.local/bin/zoxide", "name": "zoxide", "version": null},
+        {"path": "/home/wsl/.cargo/bin/zoxide", "also_via": [], "state": "shadowed", "path_index": 2,
+         "source": "cargo", "instance_id": "zoxide", "name": "zoxide", "version": "0.9.9"}
+      ]
+    }
+  ]
+}
+```
+
+| field | rule |
+|---|---|
+| `path` | the PATH this pkgs process resolved against: its own `PATH` environment variable at run start, split on `:`, empty entries dropped, each entry normalised (`os.path.normpath`, so `~/.local/bin/` and `~/.local/bin` are one entry), later repeats of an entry dropped. Order kept. |
+| `complete` | false when any enabled, available source reported an `error` (§6.4). Its copies are missing, so a duplicate may be undetected, or a copy it owns may appear with `source: null`. |
+| `groups[].command` | the command name, i.e. the basename a shell looks up |
+| `groups[].runs` | the path PATH selects for `command`, or null when no copy is in a PATH directory |
+| `copies[].path` | the copy's path; for a merged copy (below), the member path with the lowest `path_index`, i.e. the one PATH reaches |
+| `copies[].also_via` | other paths that reach the same program (same `realpath`), e.g. a `/bin` twin of a `/usr/bin` file, or a hand-made symlink to a manager's binary |
+| `copies[].state` | `runs`: the copy PATH selects (at most one per group). `shadowed`: in a PATH directory that comes after the one holding the copy that runs. `off-path`: in no PATH directory at all. |
+| `copies[].path_index` | index into `path` of the first entry holding this copy, or null for `off-path` |
+| `copies[].source`, `instance_id`, `name`, `version` | the owning package (§6.2), identifying exactly one row; all four null when no adapter owns the copy |
+
+Computation (in pkgs, after every adapter has reported; the TUIs never compute it,
+`SPEC-tui.md` §2):
+
+1. **Candidates.** For every command name, the candidates are the exposed paths
+   (`exposed_paths`, §8.11) of every observed package whose basename is that name and which
+   exist and are executable, plus the file PATH lookup selects for that name if no candidate
+   already is that file. The second rule catches a copy no adapter knows about, for example a
+   binary in a PATH directory that is not in `loose_dirs`.
+2. **Same program, one copy.** Candidates with the same `realpath` are one copy, not a
+   duplicate: `/bin/x` and `/usr/bin/x` under a merged `/usr`, or `~/.local/bin/x ->
+   ~/.cargo/bin/x`. When one member belongs to a non-`loose` package and another is a `loose`
+   row, the copy is attributed to the non-`loose` package; the `loose` symlink is only a launcher
+   for it and is listed in `also_via`.
+3. **Grouping.** A command is a duplicate when it has two or more distinct copies after step 2.
+   Commands with one copy produce no group.
+4. **Resolution.** PATH lookup is done once for all names by scanning each `path` directory
+   once, in order, and recording the first executable file (or symlink to one) for each name.
+   Measured on 24 September 2026 with 51 PATH entries: the inventory exposes 1 037 names
+   (2 535 with `--all-apt`); per-name `shutil.which` took 89 ms (202 ms), one scan of the PATH
+   directories 23 ms warm and 90 ms cold, whatever the name count. The copy whose `realpath`
+   equals the looked-up file's `realpath` is `runs`; the rest are `shadowed` or `off-path` by
+   `path_index`.
+5. **Ordering.** `groups` sorted by `command`. `copies`: `runs` first, then `shadowed` by
+   `path_index`, then `off-path` by `path`.
 
 ## 7. Configuration
 
@@ -485,7 +663,10 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
 
 - Full run, warm cache, on this box: under 2 s wall. Adapters run concurrently; apt reads
   1670 small files and must stay under 400 ms (no subprocess per package).
-- `--cached` and `--jsonl start` event: under 100 ms.
+- `--cached` and `--jsonl start` event: under 100 ms. Measured 24 September 2026:
+  `list --cached --json` over a 506-package cache, 80 ms wall including interpreter start.
+- Duplicate detection (§6.6) adds under 100 ms to a full run: one scan of the PATH directories
+  plus one `realpath` per candidate.
 - Per-adapter timeout `adapter_timeout_s` (default 15); a timed-out adapter is reported as an
   error, the rest of the run completes.
 
@@ -497,6 +678,9 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
 - Unreadable `.list` or `package.json`: that package still appears, with `installed_at = null`,
   `installed_at_basis = "unknown"`.
 - `last.json` or a snapshot with a `schema` other than 1: refused with a message, exit 3.
+- Duplicate detection with a failed source: computed over the sources that did report, with
+  `duplicates.complete = false` (§6.6). An unreadable PATH directory is skipped; it stays in
+  `path` so indices keep matching the PATH the process saw.
 - Config parse error: exit 1 before any adapter runs.
 - Not a terminal (`stdout` is a pipe) and no `--json`: same table, no colour, no width
   truncation.
@@ -509,6 +693,11 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
   nothing; it is a personal tool). Each adapter's `parse` gets: the real capture, an empty
   capture, and one malformed capture.
 - `which`, `recent`, `diff` are tested on synthetic envelopes.
+- Duplicate detection is tested on synthetic inventories in temporary directories, with an
+  injected PATH: a standalone binary hiding a manager's copy, an off-PATH copy, a copy no
+  adapter owns, a `/bin`–`/usr/bin` twin and a hand-made symlink both merging into one copy,
+  a PATH with repeated and trailing-slash entries, a failed source (`complete: false`), and
+  `which` and `duplicates` agreeing on the same input.
 - One `--smoke` flag on `pkgs.py` itself runs every available adapter and asserts each
   returns without error, for use after installing a new manager.
 - No test executes a package manager. `collect` is exercised only by `--smoke`.
@@ -542,4 +731,24 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
   basis it used; `recent` therefore also surfaces upgrades, which is acceptable and stated in
   `--help`.
 - **Loose versions are opt-in.** Executing 56 unknown binaries by default is wrong.
+  `duplicates --probe-versions` narrows the opt-in to the handful of loose copies in duplicate
+  groups, where comparing versions matters most (0.9.8 running, 0.9.9 hidden).
 - **No colour in pkgs.** The TUIs own presentation. pkgs prints plain aligned text.
+- **Duplicates are reported, never resolved.** pkgs does not say which copy should stay. The
+  newer copy is not necessarily the wanted one; the older one may be deliberate. pkgs states
+  which copy runs and which are hidden, and each copy keeps its own removal command.
+- **PATH is pkgs's own, and recorded.** Which copy runs depends on the PATH of the process
+  asking. A shell that skipped `.bashrc`, a desktop launcher, or `sudo` may resolve
+  differently. pkgs resolves against its own environment and records that PATH in
+  `duplicates.path`, so the answer can be checked rather than trusted. A TUI launches pkgs as
+  a child process, so it gets the terminal's PATH.
+- **pkgs owns its files; consumers ask.** `last.json`, the run store and snapshots are pkgs's
+  private storage. A consumer that parses them directly takes on pkgs's path rules, format and
+  validation, and breaks when any of them change. The Python TUI once read `last.json` itself
+  and could crash on a malformed cache (review R10). Consumers therefore read the cache with
+  `list --cached --json` and act on a specific observation with `--run ID`, and pkgs remains
+  the only code that knows where anything lives. Deriving `instance_id` is kept in pkgs for the
+  same reason (§6.2).
+- **One program reached by two paths is not a duplicate.** Copies are distinguished by
+  `realpath`. A merged-`/usr` twin or a hand-made symlink to a manager's binary is one install
+  reached two ways; flagging it would bury the real cases.
