@@ -731,8 +731,6 @@ class PkgsTuiApp(App[None]):
     ]
 
     async def on_key(self, event: events.Key) -> None:
-        import sys
-        sys.stderr.write(f"DBG on_key key={event.key!r} focused={type(self.focused).__name__}\n")
         if event.key in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
             await self._toggle_nth(int(event.key))
             event.stop()
@@ -1074,8 +1072,10 @@ class PkgsTuiApp(App[None]):
         return self._row_index.get(k) if k else None
 
     def _apply_layout(self) -> None:
-        # Computed per-resize in on_resize; this is the initial paint.
-        size = self.size
+        try:
+            size = self.screen.size
+        except Exception:
+            size = self.size
         self.compact = size.width < MIN_WIDTH or size.height < MIN_HEIGHT
         sidebar = self.query_one("#sources", SourcesSidebar) if self.not_found_hint is None else None
         details = self.query_one("#details", Static) if self.not_found_hint is None else None
@@ -1291,11 +1291,8 @@ class PkgsTuiApp(App[None]):
         return self.query_one("#table", DataTable)
 
     def action_cursor_down(self) -> None:
-        import sys
         t = self._table()
-        before = t.cursor_coordinate.row
         t.cursor_coordinate = Coordinate(t.cursor_coordinate.row + 1, t.cursor_coordinate.column)
-        sys.stderr.write(f"DBG cursor_down: {before} -> {t.cursor_coordinate.row}\n")
 
     def action_cursor_up(self) -> None:
         self._table().action_cursor_up()
@@ -1322,3 +1319,54 @@ class PkgsTuiApp(App[None]):
         self._save_state()
         self._preserve_selection = True
         await self.refresh_all()
+
+# ───────────────────────── command line (SPEC-tui §9) ─────────────────────────
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        self.print_usage(sys.stderr)
+        sys.stderr.write(f"{self.prog}: error: {message}\n")
+        sys.exit(1)
+
+
+def parse_args(argv: list[str]) -> Options:
+    p = _Parser(prog="pkgs-tui",
+                description="Browse the pkgs inventory. Action keys copy commands; nothing runs.")
+    p.add_argument("--pkgs-bin", metavar="PATH", help="pkgs executable (default: PKGS_BIN or `pkgs` on PATH)")
+    p.add_argument("--clipboard", choices=["clip", "wl", "x", "osc52"], help="force a clipboard backend")
+    p.add_argument("--no-cache", action="store_true", help="skip $XDG_CACHE_HOME/pkgs/last.json")
+    p.add_argument("--source", metavar="S[,S…]", help="pre-check only these sources")
+    p.add_argument("--view", choices=list(VIEWS), default="all")
+    p.add_argument("--since", choices=[w for w in RECENT_WINDOWS if w != "all"],
+                   help="recent-view window (N key also reaches `all`)")
+    p.add_argument("--ascii", action="store_true", help="ASCII glyphs instead of box/ellipsis characters")
+    p.add_argument("--version", action="version", version=f"pkgs-tui {__version__}")
+    p.add_argument("query", nargs="*", help="pre-fill the filter")
+    ns = p.parse_args(argv)
+    sources = tuple(s for s in (ns.source or "").split(",") if s) or None
+    return Options(pkgs_bin=ns.pkgs_bin, clipboard=ns.clipboard, no_cache=ns.no_cache,
+                   sources=sources, view=ns.view, since=ns.since, query=" ".join(ns.query),
+                   ascii=ns.ascii)
+
+
+def main(argv: list[str] | None = None) -> int:
+    options = parse_args(sys.argv[1:] if argv is None else argv)
+    env = dict(os.environ)
+    hint: str | None = None
+    runner: PkgsRunner | None
+    try:
+        runner = PkgsRunner(find_pkgs_bin(options.pkgs_bin, env))
+    except PkgsNotFound as e:
+        runner, hint = None, str(e)
+    try:
+        clipboard = choose_clipboard(env, force=options.clipboard)
+    except ValueError as e:
+        sys.stderr.write(f"pkgs-tui: {e}\n")
+        return 1
+    app = PkgsTuiApp(runner=runner, clipboard=clipboard, options=options, env=env, not_found_hint=hint)
+    app.run()
+    return app.return_code or 0
+
+
+

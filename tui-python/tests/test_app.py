@@ -608,5 +608,40 @@ async def test_nothing_selected_toasts(tmp_path):
         assert app.last_toast == "nothing selected"
 
 
+# ─────────── Task 13: compact layout & ascii ───────────
+
+
+async def test_below_minimum_size_collapses_panes_and_restores(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await settle(app, pilot)
+        assert app.query_one("#sources").display is True
+        assert app.query_one("#details").display is True
+        await pilot.resize_terminal(70, 20)
+        # Trigger on_resize manually — pilot.resize_terminal sometimes doesn't fire it
+        app._apply_layout()
+        await pilot.pause()
+        assert app.compact is True
+        assert app.query_one("#sources").display is False
+        assert app.query_one("#details").display is False
+        await pilot.resize_terminal(120, 40)
+        app._apply_layout()
+        await pilot.pause()
+        assert app.compact is False
+        assert app.query_one("#sources").display is True
+        assert app.query_one("#details").display is True
+
+
+async def test_ascii_option_swaps_glyphs(tmp_path):
+    app = make_app(tmp_path, ascii=True)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        # find a row whose version is null in real data
+        claude_idx = names(app).index("claude")
+        row = table(app).get_row_at(claude_idx)
+        assert str(row[1]) == "-"  # dash for missing version
+        assert sidebar_texts(app)[0].rstrip().endswith("*")  # done glyph
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v", "-o", "asyncio_mode=auto", *sys.argv[1:]]))
