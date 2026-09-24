@@ -85,6 +85,80 @@ def test_main_config_error_exits_1(tmp_path, capsys):
     assert "general.disabled" in capsys.readouterr().err
 
 
+def test_every_option_and_argument_has_help():
+    # The help text is the user's only manual at a shell prompt: no bare flags.
+    parser = pkgs.build_parser()
+    subs = next(a for a in parser._actions if isinstance(a, pkgs.argparse._SubParsersAction))  # noqa: SLF001
+    missing = [f"pkgs {name} {a.option_strings or a.dest}"
+               for name, sp in [("", parser), *subs.choices.items()]
+               for a in sp._actions  # noqa: SLF001
+               if not isinstance(a, (pkgs.argparse._HelpAction, pkgs.argparse._SubParsersAction))  # noqa: SLF001
+               and not a.help]
+    assert missing == []
+    assert all(sp.description for sp in subs.choices.values())
+
+
+def test_top_level_help_documents_formats_ids_exit_codes_files():
+    text = pkgs.build_parser().format_help()
+    for needle in ("--json", "--jsonl", "exit codes:", "config.toml", "last.json", "snapshots",
+                   "never installs, removes or upgrades"):
+        assert needle in text, needle
+    for cls in pkgs.ADAPTERS:
+        assert cls.id in text
+
+
+def test_help_fits_80_columns(capsys):
+    parser = pkgs.build_parser()
+    subs = next(a for a in parser._actions if isinstance(a, pkgs.argparse._SubParsersAction))  # noqa: SLF001
+    for sp in [parser, *subs.choices.values()]:
+        assert all(len(ln) <= 79 for ln in sp.format_help().splitlines()), sp.prog
+
+
+def test_main_routes_global_options_then_default_list(monkeypatch, tmp_path):
+    # R18 regression: `pkgs --config FILE` alone used to reach cmd_list without
+    # list's arguments (AttributeError); `--config FILE --json` was rejected.
+    cfg = tmp_path / "c.toml"
+    cfg.write_text("")
+    seen = {}
+
+    def fake_list(args, ctx):
+        seen.update(json=args.json, query=args.query)
+        return 0
+
+    monkeypatch.setattr(pkgs, "cmd_list", fake_list)
+    assert pkgs.main(["--config", str(cfg)]) == 0 and seen == {"json": False, "query": []}
+    assert pkgs.main(["--config", str(cfg), "--json"]) == 0 and seen["json"] is True
+    assert pkgs.main([f"--config={cfg}", "--json"]) == 0 and seen["json"] is True
+
+
+@pytest.mark.parametrize("argv", [
+    ["list", "--json", "--jsonl"],        # mutually exclusive
+    ["list", "--jsonl", "glow"],          # --jsonl streams the whole run
+    ["list", "--jsonl", "--source", "apt"],
+    ["list", "--jsonl", "--sort", "name"],
+    ["list", "--jsonl", "--cached"],
+    ["which", "--source", "apt", "ls"],   # --source was accepted and ignored
+    ["snapshot", "--source", "apt"],
+])
+def test_rejected_combinations_exit_2(argv, capsys):
+    with pytest.raises(SystemExit) as ei:
+        pkgs.main(argv)
+    assert ei.value.code == 2
+
+
+def test_sources_honours_source_filter(monkeypatch, capsys):
+    srcs = [pkgs.Source("apt", "APT", True, True, 3, 10), pkgs.Source("snap", "Snap", True, True, 2, 5)]
+    monkeypatch.setattr(pkgs, "load_inventory", lambda args, ctx: (srcs, [], 0))
+    ctx = pkgs.Context(config=pkgs.Config())
+    class A:
+        json, cached, source = True, True, ["snap"]
+    assert pkgs.cmd_sources(A(), ctx) == 0
+    assert [s["id"] for s in json.loads(capsys.readouterr().out)] == ["snap"]
+    A.json, A.source = False, ["nothing-matches"]
+    assert pkgs.cmd_sources(A(), ctx) == 0  # empty table, no crash
+    assert capsys.readouterr().out.startswith("ID")
+
+
 def test_script_runs_end_to_end(tmp_path):
     cp = subprocess.run([str(SRC), "--version"], capture_output=True, text=True)
     assert cp.returncode == 0 and cp.stdout.strip() == f"pkgs {pkgs.VERSION}"

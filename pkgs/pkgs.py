@@ -1464,7 +1464,7 @@ def cmd_list(args: argparse.Namespace, ctx: Context) -> int:
     sources, packages, rc = load_inventory(args, ctx)
     if rc == 3:
         return rc
-    packages = sort_packages(filter_packages(packages, args.query, args.source), args.sort)
+    packages = sort_packages(filter_packages(packages, args.query, args.source), args.sort or "name")
     if args.json:
         opts = {} if getattr(args, "cached", False) else ctx_options(ctx)
         print(json.dumps(envelope(sources, packages, opts), indent=1))
@@ -1479,13 +1479,15 @@ def cmd_sources(args: argparse.Namespace, ctx: Context) -> int:
     sources, _, rc = load_inventory(args, ctx)
     if rc == 3:
         return rc
+    if args.source:
+        sources = [s for s in sources if s.id in args.source]
     if args.json:
         print(json.dumps([s.to_dict() for s in sources], indent=1))
         return rc
     header = ["ID", "LABEL", "AVAILABLE", "ENABLED", "COUNT", "TIME", "ERROR"]
     rows = [[s.id, s.label, "yes" if s.available else "no", "yes" if s.enabled else "no", str(s.count),
              f"{s.duration_ms}ms", s.error or ""] for s in sources]
-    widths = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(header)]
+    widths = [max([len(h), *(len(r[i]) for r in rows)]) for i, h in enumerate(header)]
     for r in [header, *rows]:
         print("  ".join(v.ljust(w) for v, w in zip(r, widths)).rstrip())
     return rc
@@ -1883,67 +1885,171 @@ def cmd_which(args: argparse.Namespace, ctx: Context) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="pkgs", description="One inventory over every package manager on this box. "
-                                "`pkgs` with no subcommand is shorthand for `pkgs list`.",
-                                epilog="Install times for apt and snap are last install/refresh times (see SPEC-pkgs.md §13).")
+    ids = ", ".join(cls.id for cls in ADAPTERS)
+    raw = argparse.RawDescriptionHelpFormatter
+    p = argparse.ArgumentParser(
+        prog="pkgs", formatter_class=raw,
+        description="One inventory over every package manager on this box: where each installed\n"
+                    "program came from, when, and the command that removes or upgrades it.\n\n"
+                    "`pkgs` with no subcommand runs `pkgs list`, and so does `pkgs` followed only by\n"
+                    "`list` options: `pkgs --json` is `pkgs list --json`. A first word that is not a\n"
+                    "subcommand is an error; filter with `pkgs list WORD`.")
     p.add_argument("--version", action="version", version=f"pkgs {VERSION}")
-    p.add_argument("--config", type=Path, default=None, help="config.toml path (default $XDG_CONFIG_HOME/pkgs/config.toml)")
-    p.add_argument("--smoke", action="store_true", help="run every available adapter and report errors (exit 2 on any)")
-    sub = p.add_subparsers(dest="command")
+    p.add_argument("--config", type=Path, default=None, metavar="FILE",
+                   help="config file instead of $XDG_CONFIG_HOME/pkgs/config.toml; goes before the subcommand")
+    p.add_argument("--smoke", action="store_true",
+                   help="run every available source once, print one line each, exit 2 if any failed")
+    sub = p.add_subparsers(dest="command", metavar="COMMAND")
+    # Reference sections are description-only argument groups, not epilog text,
+    # so argparse styles their titles like `options:` (colour on Python 3.14+).
+    # argparse indents each description line by two spaces.
+    for title, body in (
+        ("output", "default     aligned table on stdout; per-source errors on stderr\n"
+                   "--json      one JSON document (each subcommand's --help says what it holds)\n"
+                   "--jsonl     `list` only: one JSON event per line as sources finish"),
+        ("sources (ids for --source)", f"{ids}\n"
+                                       "plus any [sources.<id>] declared in the config file"),
+        ("exit codes", "0  success\n"
+                       "1  unknown package, `which` miss, bad `recent --since` or `snapshot --label`,\n"
+                       "   config error\n"
+                       "2  bad command line, or the run completed but at least one source failed\n"
+                       "3  no data: no cache for --cached, no snapshot for diff"),
+        ("files", "config     $XDG_CONFIG_HOME/pkgs/config.toml: [general] disabled, loose_dirs,\n"
+                  "           adapter_timeout_s; [sources.<id>] for your own sources\n"
+                  "cache      $XDG_CACHE_HOME/pkgs/last.json: the last run in which every source\n"
+                  "           succeeded\n"
+                  "snapshots  $XDG_STATE_HOME/pkgs/snapshots/"),
+        ("notes", "pkgs never installs, removes or upgrades anything. The commands it prints\n"
+                  "are for you to run.\n"
+                  "apt and snap install times are last install-or-refresh times, so recent and\n"
+                  "INSTALLED also show upgrades.\n"
+                  "Loose-file versions are unknown unless --probe-versions runs the files."),
+    ):
+        p.add_argument_group(title, body)
 
-    def common(sp: argparse.ArgumentParser, cached: bool = True) -> None:
-        sp.add_argument("--source", type=lambda s: s.split(","), default=None, help="restrict to adapter ids, comma-separated")
-        sp.add_argument("--all-apt", action="store_true", help="include apt dependencies, not only requested packages")
-        sp.add_argument("--probe-versions", action="store_true", help="run `<bin> --version` on loose files (2 s each)")
-        sp.add_argument("--json", action="store_true")
+    source_help = "show only these source ids, comma-separated (ids: see `pkgs --help`); every source still runs"
+
+    def common(sp: argparse.ArgumentParser, json_help: str | None, cached: bool = True, source: bool = True) -> None:
+        # json_help None: the caller adds --json itself (list puts it in a group with --jsonl)
+        if source:
+            sp.add_argument("--source", type=lambda s: s.split(","), default=None, metavar="S[,S…]", help=source_help)
+        sp.add_argument("--all-apt", action="store_true",
+                        help="include apt packages installed as dependencies, not only those you asked for")
+        sp.add_argument("--probe-versions", action="store_true",
+                        help="run each loose file with --version (2 s each) to learn its version; this executes them")
+        if json_help is not None:
+            sp.add_argument("--json", action="store_true", help=json_help)
         if cached:
-            sp.add_argument("--cached", action="store_true", help="use $XDG_CACHE_HOME/pkgs/last.json, run nothing")
+            sp.add_argument("--cached", action="store_true",
+                            help="use the last complete run from $XDG_CACHE_HOME/pkgs/last.json instead of running "
+                                 "the sources; exit 3 if there is none")
 
-    ls = sub.add_parser("list", help="table of every package (default command)")
-    ls.add_argument("query", nargs="*", help="case-insensitive substrings; all must match name, bins or source")
-    ls.add_argument("--sort", choices=SORT_KEYS, default="name")
-    ls.add_argument("--wide", action="store_true", help="never truncate PATH")
-    ls.add_argument("--jsonl", action="store_true", help="stream one JSON object per source as it completes")
-    common(ls)
+    ls = sub.add_parser(
+        "list", formatter_class=raw, help="table of every installed package (the default)",
+        description="Every installed package from every source, merged into one table.")
+    ls.add_argument("query", nargs="*", metavar="QUERY",
+                    help="case-insensitive substrings matched against name, bins and source; all must match")
+    ls.add_argument("--sort", choices=SORT_KEYS, default=None,
+                    help="row order: name (default), installed (newest first), source, version")
+    ls.add_argument("--wide", action="store_true", help="never truncate the PATH column to fit the terminal")
+    fmt = ls.add_mutually_exclusive_group()
+    fmt.add_argument("--json", action="store_true", help="print one JSON envelope: sources[] and the matching packages[]")
+    fmt.add_argument("--jsonl", action="store_true",
+                     help="stream the whole run as JSON lines: a start event, one event per source as it finishes, "
+                          "an end event; cannot be combined with QUERY, --source, --sort or --cached")
+    common(ls, None)
 
-    wh = sub.add_parser("which", help="where did this executable come from")
-    wh.add_argument("bin", nargs="+")
-    common(wh)
+    wh = sub.add_parser(
+        "which", formatter_class=raw, help="where did this executable come from",
+        description="Look each BIN up on PATH, follow its symlink chain, and name the package\n"
+                    "that owns the file that actually runs. When the evidence does not decide\n"
+                    "between packages the answer is `ambiguous`, with the candidates, never a\n"
+                    "guess. Exit 1 if any BIN is not on PATH.")
+    wh.add_argument("bin", nargs="+", metavar="BIN", help="command name, as you would type it")
+    common(wh, "print, per BIN, an object with bin, found, chain, package and attribution "
+               "(a list when there are several)", source=False)
 
-    rc = sub.add_parser("recent", help="newest installs first")
-    rc.add_argument("--since", default="7d", help="window: 90m, 24h, 7d, 3w (default 7d)")
-    common(rc)
+    rc = sub.add_parser(
+        "recent", formatter_class=raw, help="packages installed or updated lately, newest first",
+        description="Packages installed or updated within --since, newest first. Packages with\n"
+                    "no known install time are left out. apt and snap times are last\n"
+                    "install-or-refresh times, so upgrades show here too.")
+    rc.add_argument("--since", default="7d", metavar="DUR", help="window such as 90m, 24h, 7d or 3w (default 7d)")
+    common(rc, "print one JSON envelope with the matching packages")
 
-    so = sub.add_parser("sources", help="adapter availability, counts and timings")
-    common(so)
+    so = sub.add_parser(
+        "sources", formatter_class=raw, help="which sources ran, their counts, timings and errors",
+        description="One row per source: available, enabled, package count, time taken and error.")
+    common(so, "print a JSON list of source reports")
 
-    sn = sub.add_parser("snapshot", help="write the inventory to $XDG_STATE_HOME/pkgs/snapshots/")
-    sn.add_argument("--label", default=None, help="[A-Za-z0-9_-]{1,32}")
-    common(sn, cached=False)
+    sn = sub.add_parser(
+        "snapshot", formatter_class=raw, help="save the inventory for later `pkgs diff`",
+        description="Collect the inventory and save it as\n"
+                    "$XDG_STATE_HOME/pkgs/snapshots/<YYYYMMDDTHHMMSS>[-<label>].json. A snapshot\n"
+                    "is written even when a source failed; the failure is recorded in it, and\n"
+                    "diff never reads that source's absence as removals. Also refreshes the\n"
+                    "cache when every source succeeded.")
+    sn.add_argument("--label", default=None, metavar="LABEL",
+                    help="name for the snapshot, 1-32 of [A-Za-z0-9_-]; later usable as `diff --since LABEL`")
+    common(sn, "print id, path, package count, complete (false if a source failed) and per-source errors",
+           cached=False, source=False)
 
-    df = sub.add_parser("diff", help="added/removed/changed since a snapshot")
-    df.add_argument("--since", default=None, help="duration (7d), date (2026-09-01), label or snapshot id; default newest")
-    common(df, cached=False)
+    df = sub.add_parser(
+        "diff", formatter_class=raw, help="what was added, removed or changed since a snapshot",
+        description="Collect the inventory and compare it with a snapshot: ADDED, REMOVED and\n"
+                    "CHANGED (the version string differs). Only sources observed successfully on\n"
+                    "both sides are compared; the rest are listed under NOT COMPARED, never as\n"
+                    "removals. Exit 3 if no snapshot qualifies.")
+    df.add_argument("--since", default=None, metavar="WHEN",
+                    help="baseline: the newest snapshot at or before a duration ago (7d) or a date "
+                         "(2026-09-01), or the snapshot with that label or id; default the newest")
+    common(df, "print added, removed, changed, unobserved and scope_changed", cached=False)
 
-    cm = sub.add_parser("cmd", help="print the manager command for a package")
-    cm.add_argument("action", choices=("remove", "upgrade", "info"))
-    cm.add_argument("name")
-    cm.add_argument("--source", default=None)
-    cm.add_argument("--cached", action="store_true")
-    cm.add_argument("--json", action="store_true")
+    cm = sub.add_parser(
+        "cmd", formatter_class=raw, help="print the remove, upgrade or info command for a package",
+        description="Print the manager command for one package, exactly as you would type it.\n"
+                    "pkgs never runs it.")
+    cm.add_argument("action", choices=("remove", "upgrade", "info"), help="which command to print")
+    cm.add_argument("name", metavar="NAME", help="the package name as its manager knows it")
+    cm.add_argument("--source", default=None, metavar="S",
+                    help="the source id; required when NAME exists in more than one source")
+    cm.add_argument("--cached", action="store_true",
+                    help="look NAME up in the cache instead of running the sources")
+    cm.add_argument("--json", action="store_true", help="print {name, source, action, command}")
     return p
 
 
+def _route_default(argv: list[str]) -> list[str]:
+    """Insert `list` when no subcommand is given (§5 "Default subcommand").
+
+    Global options (`--config FILE`, `--smoke`) may come first; the subcommand
+    slot is the first token after them. `pkgs foo` is left alone so argparse
+    rejects it rather than silently filtering (review R18: `--config FILE` alone
+    used to reach `list` without its arguments and crash).
+    """
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--config":
+            if i + 1 >= len(argv):
+                return argv  # missing value: let argparse report it
+            i += 2
+        elif a.startswith("--config=") or a == "--smoke":
+            i += 1
+        else:
+            break
+    rest = argv[i:]
+    if not rest or (rest[0].startswith("-") and rest[0] not in ("--version", "-h", "--help")):
+        return [*argv[:i], "list", *rest]
+    return argv
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    # `pkgs` (no args) and `pkgs --flag` (no subcommand) both default to `list`.
-    # `pkgs foo` does NOT: anything other than the registered subcommands is an
-    # argparse error, not a silently-filtered list. `pkgs list foo` is how you
-    # filter by name/bins/source.
-    if not argv or (argv[0].startswith("-") and argv[0] not in ("--version", "-h", "--help", "--smoke", "--config")):
-        argv.insert(0, "list")
+    argv = _route_default(list(sys.argv[1:] if argv is None else argv))
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "list" and args.jsonl and (args.query or args.source or args.sort or args.cached):
+        parser.error("--jsonl streams the whole run; it cannot be combined with QUERY, --source, --sort or --cached")
     try:
         config = load_config(args.config)
     except ConfigError as e:

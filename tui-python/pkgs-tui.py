@@ -1367,13 +1367,21 @@ class _Parser(argparse.ArgumentParser):
 
 
 def parse_args(argv: list[str]) -> Options:
-    p = _Parser(prog="pkgs-tui",
-                description="Browse the pkgs inventory. Action keys copy commands; nothing runs.")
+    p = _Parser(prog="pkgs-tui", formatter_class=argparse.RawDescriptionHelpFormatter,
+                description="Browse the pkgs inventory. Action keys copy commands; nothing runs.",
+                epilog="keys:\n"
+                       "  press ? inside the app for the full key map\n\n"
+                       "exit codes:\n"
+                       "  0  normal quit\n"
+                       "  1  bad command line\n"
+                       "  4  pkgs not found (see --pkgs-bin)")
     p.add_argument("--pkgs-bin", metavar="PATH", help="pkgs executable (default: PKGS_BIN or `pkgs` on PATH)")
     p.add_argument("--clipboard", choices=["clip", "wl", "x", "osc52"], help="force a clipboard backend")
-    p.add_argument("--no-cache", action="store_true", help="skip $XDG_CACHE_HOME/pkgs/last.json")
-    p.add_argument("--source", metavar="S[,S…]", help="pre-check only these sources")
-    p.add_argument("--view", choices=list(VIEWS), default="all")
+    p.add_argument("--no-cache", action="store_true",
+                   help="do not show the cached inventory first; wait for the live run")
+    p.add_argument("--source", metavar="S[,S…]", help="start with only these sources checked in the sidebar")
+    p.add_argument("--view", choices=list(VIEWS), default="all",
+                   help="view to open in: all (default), recent, or diff against the newest snapshot")
     p.add_argument("--since", choices=[w for w in RECENT_WINDOWS if w != "all"],
                    help="recent-view window (N key also reaches `all`)")
     p.add_argument("--ascii", action="store_true", help="ASCII glyphs instead of box/ellipsis characters")
