@@ -1358,6 +1358,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         runner = PkgsRunner(find_pkgs_bin(options.pkgs_bin, env))
     except PkgsNotFound as e:
+        if not sys.stdin.isatty():
+            sys.stderr.write(f"pkgs-tui: pkgs not found at {e}\n")
+            return 4
         runner, hint = None, str(e)
     try:
         clipboard = choose_clipboard(env, force=options.clipboard)
@@ -1367,6 +1370,10 @@ def main(argv: list[str] | None = None) -> int:
     app = PkgsTuiApp(runner=runner, clipboard=clipboard, options=options, env=env, not_found_hint=hint)
     app.run()
     return app.return_code or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 
 
 
