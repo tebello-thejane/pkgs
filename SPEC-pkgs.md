@@ -1,7 +1,6 @@
 # pkgs — specification
 
 **Status:** approved design, 23 September 2026.
-**Owner:** Tebello Thejane.
 **Implementation plan:** `pkgs/PLAN.md`.
 **Consumers:** `SPEC-tui.md` (the Python and Rust TUIs). They speak to pkgs only through the JSON contract in §6.
 

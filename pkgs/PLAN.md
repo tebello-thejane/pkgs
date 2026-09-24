@@ -20,7 +20,7 @@
 - Every adapter subprocess call goes through `run()` with `timeout=ctx.timeout` (default 15 s, §7 `adapter_timeout_s`).
 - Exit codes: 0 success, 1 usage/miss, 2 adapter error, 3 no data (§5.7).
 - Fixtures are verbatim captures from this box under `pkgs/tests/fixtures/<adapter>/`; nothing is redacted (§11).
-- Commit steps run only on Tebello's explicit go-ahead for that specific commit. Message format `type(scope): subject` plus optional body. No tool-attribution trailers or footers of any kind, ever.
+- Commit steps run only on the developer's explicit go-ahead for that specific commit. Message format is gitmoji — `<emoji> <scope>: <Sentence-case subject>` — plus optional body. No tool-attribution trailers or footers of any kind, ever.
 - British spelling in all prose, help text and messages.
 - Heredoc delimiters are descriptive labels (`COMMIT_MSG`, `FIXTURE`), never `EOF`.
 

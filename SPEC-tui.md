@@ -1,7 +1,6 @@
 # pkgs-tui — specification (shared by the Python and Rust implementations)
 
 **Status:** approved design, 23 September 2026.
-**Owner:** Tebello Thejane.
 **Depends on:** `SPEC-pkgs.md` §6 (JSON contract, schema 1). The TUI never parses a package
 manager itself; everything it shows came out of `pkgs --jsonl` or `pkgs --cached --json`.
 **Implementation plans:** `tui-python/PLAN.md` (Textual), `tui-rust/PLAN.md` (ratatui).

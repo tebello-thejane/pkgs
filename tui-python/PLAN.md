@@ -22,7 +22,7 @@
 - Exit codes: 0 quit, 1 usage, 4 pkgs not found (SPEC-tui §9). `argparse` defaults to 2 on usage errors; it must be overridden to 1.
 - Minimum terminal 80×24; below it sidebar and details collapse and the status bar carries only toasts (SPEC-tui §5).
 - Installed name is `~/.local/bin/pkgs-tui-py`; this plan never creates `~/.local/bin/pkgs-tui` (SPEC-tui §3).
-- Commits: each `Commit` step runs only after Tebello gives an explicit go-ahead for that commit. Message is conventional `type(scope): subject` plus optional body. No tool-attribution trailer of any kind (no `Co-Authored-By`, no `Claude-Session`, no generated-with line).
+- Commits: each `Commit` step runs only after the developer gives an explicit go-ahead for that commit. Message format is gitmoji — `<emoji> <scope>: <Sentence-case subject>` — plus optional body. No tool-attribution trailer of any kind (no `Co-Authored-By`, no `Claude-Session`, no generated-with line).
 - Heredoc delimiters are never `EOF`; use `COMMIT_MSG` or another descriptive label.
 - British spelling in every string a user reads.
 - Fixture shapes follow SPEC-pkgs §6 exactly. `pkgs diff --json` is SPEC-pkgs §5.5: `{"schema":1,"baseline":"<id>","added":[Package],"removed":[Package],"changed":[{"before":Package,"after":Package}]}`. `pkgs snapshot --json` is `{"schema":1,"id":"<stem>","path":"<file>","packages":<int>}`. Unavailable sources still emit a `source` event with `count` 0 and `packages` `[]`.

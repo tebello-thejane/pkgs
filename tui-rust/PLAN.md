@@ -21,7 +21,7 @@
 - Minimum terminal 80×24; below that sidebar and details collapse (SPEC-tui §5). `--ascii` replaces `…` and box glyphs.
 - Fixtures are read from `~/dev/personal/pkgs/tui-fixtures/` (SPEC-tui §11). This plan never writes into that directory; another plan owns it.
 - Tests: `cargo test` from the crate root; goldens under `tests/golden/`, regenerated only with `UPDATE_GOLDEN=1`.
-- Commits: conventional `type(scope): subject` plus optional body. **Each commit step executes only on Tebello's explicit go-ahead for that commit.** No tool-attribution trailers of any kind (`Co-Authored-By`, `Claude-Session`, generated-with lines) in any commit message.
+- Commits: gitmoji format — `<emoji> <scope>: <Sentence-case subject>` — plus optional body. **Each commit step executes only on the developer's explicit go-ahead for that commit.** No tool-attribution trailers of any kind (`Co-Authored-By`, `Claude-Session`, generated-with lines) in any commit message.
 - British spelling in all prose, help text and comments. Heredoc delimiters are never `EOF`.
 
 ## Review Focus
