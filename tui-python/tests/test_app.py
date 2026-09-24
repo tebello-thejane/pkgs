@@ -398,10 +398,13 @@ async def test_selection_identity_survives_resort_with_duplicate_names(tmp_path)
         loose_idx = display_index_for_loose_ekphos()
         assert loose_idx is not None, "no row found with name=ekphos source=loose"
         table(app).move_cursor(row=loose_idx)
-        assert app.selected_key() == ("loose", "ekphos")
+        # identity is the installed-instance key, not the display name (R03):
+        # for `loose` that is the absolute path, since two loose files can
+        # share a basename without being the same installed instance.
+        assert app.selected_key() == ("loose", "/usr/local/bin/ekphos")
         await pilot.press("s")
         await pilot.pause()
-        assert app.selected_key() == ("loose", "ekphos")
+        assert app.selected_key() == ("loose", "/usr/local/bin/ekphos")
 
 
 async def test_enter_toggles_details_pane(tmp_path):

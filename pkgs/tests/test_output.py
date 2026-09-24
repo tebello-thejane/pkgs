@@ -34,7 +34,7 @@ SOURCES = [pkgs.Source("snap", "Snap", True, True, 1, 10), pkgs.Source("cargo", 
 
 def test_envelope_shape():
     env = pkgs.envelope(SOURCES, ROWS)
-    assert list(env.keys()) == ["schema", "generated_at", "host", "pkgs_version", "sources", "packages"]
+    assert list(env.keys()) == ["schema", "generated_at", "host", "pkgs_version", "options", "sources", "packages"]
     assert env["schema"] == 1 and env["pkgs_version"] == pkgs.VERSION
     assert [p["name"] for p in env["packages"]] == [p.name for p in sorted(ROWS, key=pkgs.Package.key)]
     json.dumps(env)  # serialisable

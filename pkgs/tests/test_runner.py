@@ -92,19 +92,48 @@ def test_unavailable_is_not_an_error():
     assert sources[0].available is False and sources[0].error is None and packages == []
 
 
-def test_loose_runs_last_with_claimed_paths():
+def test_loose_runs_last_with_claimed_paths(tmp_path):
     c = ctx()
+    for b in ("a", "b"):
+        f = tmp_path / b
+        f.write_text("#!/bin/sh\n")
+
+    class Owned(pkgs.Adapter):
+        id, label = "owned", "Owned"
+        def available(self): return True
+        def collect(self): return {}
+        def parse(self, raw): return [pkg("owned", "a", str(tmp_path / "a"), ["a"]),
+                                      pkg("owned", "b", str(tmp_path / "b"), ["b"])]
+
     order = []
     def on_source(src, pk): order.append(src.id)
-    sources, packages = pkgs.run_adapters([FakeLoose(c), Good(c)], c, on_source=on_source)
+    sources, packages = pkgs.run_adapters([FakeLoose(c), Owned(c)], c, on_source=on_source)
     assert order[-1] == "loose"
     loose = [p for p in packages if p.source == "loose"][0]
-    # Derived from the context's own home and configured loose dirs, not
-    # hardcoded /home/wsl paths, so the test is machine-independent.
-    dirs = [pkgs.expand(d) for d in c.config.loose_dirs]
-    expected = sorted({"/x/bin/a", "/x/bin/b"} |
-                      {os.path.join(d, b) for d in dirs for b in ("a", "b")})
-    assert loose.name == "claimed:" + ",".join(expected)
+    # the exact exposed paths of the owning packages
+    assert loose.name == "claimed:" + ",".join(sorted({str(tmp_path / "a"), str(tmp_path / "b")}))
+
+
+def test_claiming_follows_exposed_paths_not_basenames(tmp_path):
+    # R02 regression: an apt package exposing <usrbin>/tool must not suppress
+    # an unrelated loose file <localbin>/tool that merely shares the basename.
+    c = ctx()
+    usr_bin, loc_bin = tmp_path / "usrbin", tmp_path / "localbin"
+    usr_bin.mkdir(); loc_bin.mkdir()
+    (usr_bin / "tool").write_text("#!/bin/sh\n")
+    (loc_bin / "tool").write_text("#!/bin/sh\n")
+
+    class AptTool(pkgs.Adapter):
+        id, label = "apt", "APT"
+        def available(self): return True
+        def collect(self): return {}
+        def parse(self, raw): return [pkg("apt", "tool", str(usr_bin / "tool"), ["tool"])]
+
+    c.config.loose_dirs = [str(loc_bin)]
+    sources, packages = pkgs.run_adapters([AptTool(c), FakeLoose(c)], c)
+    claimed = [p for p in packages if p.source == "loose"][0].name
+    assert str(usr_bin / "tool") in claimed
+    assert str(loc_bin / "tool") not in claimed
 
 
 def test_disabled_adapter_reported_not_run():

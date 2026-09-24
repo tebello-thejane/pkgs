@@ -67,6 +67,40 @@ def test_which_not_found():
     assert r == {"bin": "nope", "found": False, "chain": [], "package": None, "attribution": None}
 
 
+def test_which_local_binary_is_not_apt_by_basename():
+    # R02 regression: an apt /usr/bin/tool must not own ~/.local/bin/tool
+    # merely because they share a basename.
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    rows = [pkg("apt", "tool", "/usr/bin/tool", ["tool"]),
+            pkg("loose", "tool", "/home/wsl/.local/bin/tool", ["tool"])]
+    r = pkgs.which_one("tool", rows, ctx, dpkg_lookup=lambda p: "tool",
+                       which=lambda b: "/home/wsl/.local/bin/tool", chain=lambda p: [p])
+    assert r["package"]["source"] == "loose" and r["attribution"] == "loose"
+
+
+def test_which_selected_launcher_beats_dispatcher_in_chain():
+    # R02 regression: /snap/bin/glow -> /usr/bin/snap; the apt snapd record
+    # at the end of the chain must not beat the snap glow record at the
+    # exact path the user selected.
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    rows = [pkg("apt", "snapd", "/usr/bin/snap", ["snap"]),
+            pkg("snap", "glow", "/snap/bin/glow", ["glow"])]
+    r = pkgs.which_one("glow", rows, ctx, dpkg_lookup=lambda p: None,
+                       which=lambda b: "/snap/bin/glow",
+                       chain=lambda p: ["/snap/bin/glow", "/usr/bin/snap"])
+    assert r["package"]["name"] == "glow" and r["attribution"] == "snap"
+
+
+def test_which_reports_ambiguity_when_evidence_does_not_resolve():
+    # two packages expose the name, neither owns the selected path
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    rows = [pkg("uv", "a", None, ["tool"]), pkg("cargo", "b", None, ["tool"])]
+    r = pkgs.which_one("tool", rows, ctx, dpkg_lookup=lambda p: None,
+                       which=lambda b: "/some/other/tool", chain=lambda p: [p])
+    assert r["package"] is None and r["attribution"] == "ambiguous"
+    assert {c["source"] for c in r["candidates"]} == {"uv", "cargo"}
+
+
 @pytest.mark.parametrize("path,expected", [
     ("/snap/bin/x", "snap"), ("/home/linuxbrew/.linuxbrew/bin/x", "brew"), ("/home/wsl/.cargo/bin/x", "cargo"),
     ("/home/wsl/.local/share/uv/tools/t/bin/x", "uv"), ("/home/wsl/.local/opt/t-v1/bin/x", "webi"),

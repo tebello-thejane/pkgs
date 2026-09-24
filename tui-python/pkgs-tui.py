@@ -190,7 +190,22 @@ class Package:
 
     @property
     def key(self) -> tuple[str, str]:
-        return (self.source, self.name)
+        """Identity key of the installed instance (SPEC-pkgs §6.2), not the
+        display name: user+system installs of one app, two loose files sharing
+        a basename, Flatpak branches, and apt architectures are distinct."""
+        return (self.source, self.instance_id)
+
+    @property
+    def instance_id(self) -> str:
+        # mirrors pkgs.instance_id in the CLI; derivation from fields every
+        # record already carries, so old envelopes need no migration
+        if self.source == "flatpak":
+            return f"{self.extra.get('installation', '?')}/{self.extra.get('ref', self.name)}"
+        if self.source == "loose":
+            return self.path or self.name
+        if self.source == "apt":
+            return f"{self.name}:{self.extra['arch']}" if self.extra.get("arch") else self.name
+        return self.name
 
     @classmethod
     def from_dict(cls, d: Mapping[str, Any]) -> "Package":
@@ -303,7 +318,8 @@ class SchemaMismatch(Exception):
 
 
 class Inventory:
-    """Rows keyed by (source, name); knows which sources the live run has confirmed."""
+    """Rows keyed by installed-instance identity (source, instance_id); knows
+    which sources the live run has confirmed."""
 
     def __init__(self) -> None:
         self.sources: dict[str, Source] = {}

@@ -5,6 +5,7 @@
 # ///
 """Every adapter's pure parse() against verbatim captures from this box."""
 import json
+import os
 import pathlib
 import sys
 
@@ -51,15 +52,18 @@ class TestApt:
             "upgrade": "sudo apt install --only-upgrade curl",
             "info": "apt show curl",
         }
-        assert curl.extra == {"arch": "amd64"}
+        assert curl.extra["arch"] == "amd64"
+        # exact installed file paths are claim evidence for `loose` (R02)
+        assert curl.extra["bin_paths"] == ["/usr/bin/curl"]
 
     def test_apt_multiarch_list_name(self):
         pk = by_name(pkgs.AptAdapter(ctx(all_apt=True)).parse(self.raw()))
         assert pk["libc6"].installed_at_basis == "mtime:/var/lib/dpkg/info/libc6:amd64.list"
+        assert pk["libc6"].ik() == ("apt", "libc6:amd64")
 
     def test_missing_list_file_degrades(self):
         raw = self.raw()
-        raw["lists"]["curl"] = None
+        raw["lists"]["curl:amd64"] = None
         pk = by_name(pkgs.AptAdapter(ctx(all_apt=True)).parse(raw))
         assert pk["curl"].installed_at is None and pk["curl"].installed_at_basis == "unknown"
         assert pk["curl"].bins == [] and pk["curl"].path is None
@@ -128,43 +132,70 @@ class TestFlatpak:
             "list": fixture("flatpak", "list.tsv"),
             "apps": fixture("flatpak", "apps.txt").split(),
             "current_mtimes": json.loads(fixture("flatpak", "current_mtimes.json")),
-            "exports": ["com.vscodium.codium"],
+            "exports": {"system": ["com.vscodium.codium"], "user": []},
             "system_writable": False,
         }
 
+    def rows(self, raw=None):
+        return pkgs.FlatpakAdapter(ctx()).parse(raw or self.raw())
+
     def _pick(self, name):
-        pk = by_name(pkgs.FlatpakAdapter(ctx()).parse(self.raw()))
-        if name not in pk:
-            pytest.skip(f"flatpak `{name}` not installed on this box")
-        return pk[name]
+        return by_name(self.rows())[name]
 
     def test_codium(self):
         c = self._pick("com.vscodium.codium")
         assert c.requested is True and c.bins == ["com.vscodium.codium"]
         assert c.version and c.origin == "flathub" and c.scope == "system"
         assert c.path == "/var/lib/flatpak/exports/bin/com.vscodium.codium"
-        assert c.commands["remove"] == "sudo flatpak uninstall com.vscodium.codium"
-        assert c.commands["info"] == "flatpak info com.vscodium.codium"
+        # commands target this installed instance: installation flag + full ref (R15)
+        assert c.commands["remove"] == "sudo flatpak uninstall --system com.vscodium.codium/x86_64/stable"
+        assert c.commands["info"] == "flatpak info --system com.vscodium.codium/x86_64/stable"
         assert c.extra["ref"].startswith("com.vscodium.codium/") and c.extra["installation"] == "system"
 
-    def test_runtimes_not_requested_and_deduped(self):
-        rows = pkgs.FlatpakAdapter(ctx()).parse(self.raw())
-        keys = [p.key() for p in rows]
-        assert len(keys) == len(set(keys))
-        gl = by_name(rows)["org.freedesktop.Platform.GL.default"]
+    def test_every_ref_is_preserved_as_its_own_instance(self):
+        # R03 regression: the fixture has 7 refs over 5 (app, installation)
+        # pairs; both 23.08-extra branch refs used to be dropped.
+        rows = self.rows()
+        assert len(rows) == 7
+        assert len({p.ik() for p in rows}) == 7
+        branches = {p.extra["ref"].rsplit("/", 1)[1]
+                    for p in rows if p.name == "org.freedesktop.Platform.GL.default"}
+        assert branches == {"23.08", "23.08-extra"}
+
+    def test_runtimes_not_requested(self):
+        gl = self._pick("org.freedesktop.Platform.GL.default")
         assert gl.requested is False and gl.bins == []
 
     def test_empty_version_becomes_null(self):
-        pk = by_name(pkgs.FlatpakAdapter(ctx()).parse(self.raw()))
-        assert pk["org.freedesktop.Platform.GL.Debug.default"].version is None
+        assert self._pick("org.freedesktop.Platform.GL.Debug.default").version is None
 
     def test_user_scope_and_no_sudo(self):
         raw = self.raw()
         raw["list"] = "org.example.App\t1.0\tflathub\tuser\torg.example.App/x86_64/stable\n"
         raw["apps"] = ["org.example.App"]
-        pk = by_name(pkgs.FlatpakAdapter(ctx()).parse(raw))
-        assert pk["org.example.App"].scope == "user"
-        assert pk["org.example.App"].commands["remove"] == "flatpak uninstall org.example.App"
+        app = by_name(self.rows(raw))["org.example.App"]
+        assert app.scope == "user"
+        assert app.commands["remove"] == "flatpak uninstall --user org.example.App/x86_64/stable"
+
+    def test_dual_installation_same_app_is_two_instances(self):
+        # R03 regression: system+user installs of one app share (source, name)
+        # but are distinct installed instances.
+        raw = self.raw()
+        raw["list"] = ("org.example.App\t1.0\tflathub\tsystem\torg.example.App/x86_64/stable\n"
+                       "org.example.App\t1.1\tflathub\tuser\torg.example.App/x86_64/stable\n")
+        rows = self.rows(raw)
+        assert len(rows) == 2 and len({p.ik() for p in rows}) == 2
+        assert {p.ik()[1] for p in rows} == {"system/org.example.App/x86_64/stable",
+                                             "user/org.example.App/x86_64/stable"}
+
+    def test_export_in_other_installation_does_not_grant_bins(self):
+        # R15 regression: the export was recorded under 'user', the row is 'system'
+        raw = self.raw()
+        raw["list"] = "org.example.App\t1.0\tflathub\tsystem\torg.example.App/x86_64/stable\n"
+        raw["apps"] = ["org.example.App"]
+        raw["exports"] = {"system": [], "user": ["org.example.App"]}
+        app = by_name(self.rows(raw))["org.example.App"]
+        assert app.bins == []
 
     def test_empty_and_malformed(self):
         assert pkgs.FlatpakAdapter(ctx()).parse({**self.raw(), "list": ""}) == []
@@ -396,7 +427,9 @@ class TestWebi:
     def raw(self):
         s = json.loads(fixture("webi", "symlinks.json"))
         return {"opt": self.OPT, "entries": json.loads(fixture("webi", "opt_entries.json")),
-                "symlinks": s["symlinks"], "link_mtimes": s["link_mtimes"]}
+                "symlinks": s["symlinks"],
+                "resolved": {link: os.path.realpath(link) for link in s["symlinks"]},
+                "link_mtimes": s["link_mtimes"]}
 
     def _pick(self, name):
         # Fixtures are checked in; parse is pure, so no skip is warranted.
@@ -422,11 +455,23 @@ class TestWebi:
     def test_unlinked_version_falls_back_to_highest(self):
         raw = self.raw()
         raw["symlinks"] = {}
+        raw["resolved"] = {}
         raw["link_mtimes"] = {}
         pk = by_name(pkgs.WebiAdapter(ctx()).parse(raw))
         # with no launchers linked, every record falls back to the highest
         # version and none reports an active install
         assert pk and all(p.extra["active"] is False for p in pk.values())
+
+    def test_alias_chain_launcher_attributes_to_versioned_root(self):
+        # R16 regression: a launcher into opt/tool/bin/tool, where opt/tool is
+        # itself a symlink to tool-v1.0, must attribute to the versioned dir.
+        raw = {"opt": self.OPT, "entries": {"tool-v1.0": 1.0, "tool-v2.0": 2.0},
+               "symlinks": {"/home/wsl/.local/bin/tool": f"{self.OPT}/tool/bin/tool"},
+               "resolved": {"/home/wsl/.local/bin/tool": f"{self.OPT}/tool-v1.0/bin/tool"},
+               "link_mtimes": {"/home/wsl/.local/bin/tool": 100.0}}
+        tool = by_name(pkgs.WebiAdapter(ctx()).parse(raw))["tool"]
+        assert tool.version == "1.0" and tool.extra["active"] is True
+        assert tool.bins == ["tool"] and tool.extra["dir"] == "tool-v1.0"
 
     def test_bare_toolchain_dirs_ignored(self):
         pk = self._pick_any()

@@ -53,8 +53,35 @@ class Package:
     def key(self) -> tuple[str, str]:
         return (self.source, self.name)
 
+    def ik(self) -> tuple[str, str]:
+        """Identity key of the installed instance (§6.2), not the display name."""
+        return (self.source, instance_id(self.source, self.name, self.extra, self.path))
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def instance_id(source: str, name: str, extra: dict[str, Any] | None, path: str | None) -> str:
+    """Within-source identity of one installed instance (§6.2), mirrored by the TUIs.
+
+    `(source, name)` alone cannot distinguish user+system installs of one app,
+    two loose files sharing a basename, Flatpak branches, or apt architectures
+    (review R03). The identity is derived from fields every record already
+    carries, so old envelopes and snapshots need no migration.
+    """
+    extra = extra or {}
+    if source == "flatpak":
+        return f"{extra.get('installation', '?')}/{extra.get('ref', name)}"
+    if source == "loose":
+        return path or name
+    if source == "apt":
+        return f"{name}:{extra['arch']}" if extra.get("arch") else name
+    return name
+
+
+def dict_ik(p: dict[str, Any]) -> tuple[str, str]:
+    """instance key of a serialised Package dict."""
+    return (p["source"], instance_id(p["source"], p["name"], p.get("extra"), p.get("path")))
 
 
 @dataclass
@@ -298,6 +325,18 @@ class Adapter:
     def run(self, *cmd: str) -> str:
         return run(list(cmd), timeout=self.ctx.timeout)
 
+    def exposed_paths(self, p: Package) -> list[str]:
+        """Exact paths this package actually installs; claim evidence for `loose` (§8.11).
+
+        The default assumes secondary entrypoints sit beside the primary one.
+        Adapters whose bins live elsewhere override this. A basename in a loose
+        dir is a search hint, not ownership (review R02).
+        """
+        if p.path is None:
+            return []
+        base = os.path.dirname(p.path)
+        return [p.path, *(os.path.join(base, b) for b in p.bins)]
+
     @property
     def enabled(self) -> bool:
         return self.ctx.enabled(self.id)
@@ -359,13 +398,13 @@ def run_adapters(
                 results[src.id] = (src, packages)
                 if on_source:
                     on_source(src, packages)
-    for _, packages in results.values():
-        for p in packages:
-            if p.path:
-                ctx.claimed.add(p.path)
-            for b in p.bins:
-                for d in ctx.config.loose_dirs:
-                    ctx.claimed.add(os.path.join(expand(d), b))
+    for a in adapters:
+        if a.id == "loose":
+            continue
+        for p in results[a.id][1]:
+            for cp in a.exposed_paths(p):
+                if os.path.exists(cp):
+                    ctx.claimed.add(cp)
     for a in loose:
         src, packages = _run_one(a, ctx)
         results[src.id] = (src, packages)
@@ -400,18 +439,24 @@ class AptAdapter(Adapter):
             name, _, arch, _ = parts
             if not self.ctx.all_apt and name not in manual:
                 continue
+            # key by (name, arch): with multiarch, <name>.list and <name>:<arch>.list
+            # describe different installed instances (review R03)
             for fn in (f"{name}.list", f"{name}:{arch}.list"):
                 p = os.path.join(DPKG_INFO, fn)
                 try:
                     st = os.stat(p)
                     with open(p, encoding="utf-8", errors="replace") as fh:
-                        lists[name] = [st.st_mtime, fh.read(), p]
+                        lists[f"{name}:{arch}"] = [st.st_mtime, fh.read(), p]
                     break
                 except OSError:
                     continue
             else:
-                lists[name] = None
+                lists[f"{name}:{arch}"] = None
         return {"manual": manual, "status": status, "lists": lists}
+
+    def exposed_paths(self, p: Package) -> list[str]:
+        # the .list file knows every installed file exactly (§8.1)
+        return list(p.extra.get("bin_paths") or []) or super().exposed_paths(p)
 
     def parse(self, raw: dict[str, Any]) -> list[Package]:
         manual = set(raw["manual"])
@@ -426,8 +471,9 @@ class AptAdapter(Adapter):
             requested = name in manual
             if not requested and not self.ctx.all_apt:
                 continue
-            entry = raw["lists"].get(name)
+            entry = raw["lists"].get(f"{name}:{arch}")
             bins: list[str] = []
+            bin_paths: list[str] = []
             path: str | None = None
             installed_at, basis = None, "unknown"
             if entry:
@@ -435,6 +481,7 @@ class AptAdapter(Adapter):
                 for f in text.splitlines():
                     if os.path.dirname(f) in BIN_DIRS:
                         bins.append(os.path.basename(f))
+                        bin_paths.append(f)
                         path = path or f
                 installed_at, basis = iso_from_epoch(mtime), f"mtime:{lpath}"
             out.append(Package(
@@ -443,7 +490,7 @@ class AptAdapter(Adapter):
                 commands=self.cmds(remove=f"sudo apt remove {name}",
                                    upgrade=f"sudo apt install --only-upgrade {name}",
                                    info=f"apt show {name}"),
-                extra={"arch": arch},
+                extra={"arch": arch, "bin_paths": bin_paths},
             ))
         return out
 
@@ -550,19 +597,19 @@ class FlatpakAdapter(Adapter):
                 mtimes[f"{inst}/{app}"] = os.stat(f"{root}/{kind}/{app}/current").st_mtime
             except OSError:
                 mtimes[f"{inst}/{app}"] = None
-        exports: list[str] = []
-        for root in FLATPAK_ROOTS.values():
+        exports: dict[str, list[str]] = {}
+        for inst, root in FLATPAK_ROOTS.items():
             try:
-                exports.extend(os.listdir(f"{root}/exports/bin"))
+                exports[inst] = os.listdir(f"{root}/exports/bin")
             except OSError:
-                pass
+                exports[inst] = []
         return {"list": listing, "apps": apps, "current_mtimes": mtimes, "exports": exports,
                 "system_writable": os.access(FLATPAK_ROOTS["system"], os.W_OK)}
 
     def parse(self, raw: dict[str, Any]) -> list[Package]:
         apps = set(raw["apps"])
-        exports = set(raw["exports"])
-        seen: set[tuple[str, str]] = set()
+        exports: dict[str, list[str]] = raw["exports"]
+        seen: set[tuple[str, str, str]] = set()
         out: list[Package] = []
         for ln in raw["list"].splitlines():
             if not ln.strip():
@@ -571,22 +618,26 @@ class FlatpakAdapter(Adapter):
             if len(parts) != 5:
                 raise AdapterError(f"flatpak list: expected 5 columns, got {len(parts)}: {ln!r}")
             app, version, origin, inst, ref = parts
-            if (app, inst) in seen:
+            if (app, inst, ref) in seen:
                 continue
-            seen.add((app, inst))
+            seen.add((app, inst, ref))
             scope = "system" if inst == "system" else "user"
             sudo = "sudo " if scope == "system" and not raw["system_writable"] else ""
             root = FLATPAK_ROOTS.get(inst, FLATPAK_ROOTS["system"])
-            bins = [app] if app in exports and app in apps else []
+            # an export in one installation must not be inferred from a file
+            # in another (review R15)
+            bins = [app] if app in exports.get(inst, []) and app in apps else []
             mtime = raw["current_mtimes"].get(f"{inst}/{app}")
             kind = "app" if app in apps else "runtime"
             installed_at, basis = (iso_from_epoch(mtime), f"mtime:{root}/{kind}/{app}/current") if mtime else (None, "unknown")
+            # commands target this exact installed instance, not any installation (review R15)
+            inst_flag = "--user" if inst == "user" else "--system" if inst == "system" else f"--installation={inst}"
             out.append(Package(
                 name=app, version=version or None, source=self.id, scope=scope,
                 path=f"{root}/exports/bin/{app}" if bins else f"{root}/{kind}/{app}/current", bins=bins,
                 installed_at=installed_at, installed_at_basis=basis, requested=app in apps, origin=origin or None,
-                commands=self.cmds(remove=f"{sudo}flatpak uninstall {app}", upgrade=f"{sudo}flatpak update {app}",
-                                   info=f"flatpak info {app}"),
+                commands=self.cmds(remove=f"{sudo}flatpak uninstall {inst_flag} {ref}", upgrade=f"{sudo}flatpak update {inst_flag} {ref}",
+                                   info=f"flatpak info {inst_flag} {ref}"),
                 extra={"ref": ref, "installation": inst},
             ))
         return out
@@ -836,6 +887,16 @@ class NodeGlobalAdapter(Adapter):
                 pjs[name] = None
         return {"ls": ls, "root": root, "package_jsons": pjs}
 
+    def exposed_paths(self, p: Package) -> list[str]:
+        # bins are linked into <prefix>/bin, not beside the package dir under
+        # <prefix>/lib/node_modules
+        root = p.extra.get("root")
+        for suffix in ("/lib/node_modules", "/node_modules"):
+            if isinstance(root, str) and root.endswith(suffix):
+                prefix = root[: -len(suffix)]
+                return [os.path.join(prefix, "bin", b) for b in p.bins]
+        return super().exposed_paths(p)
+
     def parse(self, raw: dict[str, Any]) -> list[Package]:
         root = raw["root"]
         out: list[Package] = []
@@ -973,8 +1034,16 @@ def version_key(v: str) -> tuple:
                  for p in re.split(r"[^0-9A-Za-z]+", v) if p)
 
 
-def symlinks_in(dirs: Iterable[str]) -> tuple[dict[str, str], dict[str, float]]:
+def symlinks_in(dirs: Iterable[str]) -> tuple[dict[str, str], dict[str, str], dict[str, float]]:
+    """(raw target, fully resolved target, mtime) for every symlink under `dirs`.
+
+    The full chain is resolved (review R16): a launcher through an unversioned
+    alias such as `opt/tool -> tool-v1.0` must attribute to its versioned root,
+    and a one-hop `readlink` cannot see past the alias. `realpath` also
+    resolves directory symlinks the hop chain would miss.
+    """
     links: dict[str, str] = {}
+    resolved: dict[str, str] = {}
     mtimes: dict[str, float] = {}
     for d in dirs:
         try:
@@ -986,9 +1055,10 @@ def symlinks_in(dirs: Iterable[str]) -> tuple[dict[str, str], dict[str, float]]:
                 try:
                     links[e.path] = os.readlink(e.path)
                     mtimes[e.path] = e.stat(follow_symlinks=False).st_mtime
+                    resolved[e.path] = os.path.realpath(e.path)
                 except OSError:
                     continue
-    return links, mtimes
+    return links, resolved, mtimes
 
 
 @register
@@ -1003,8 +1073,9 @@ class WebiAdapter(Adapter):
 
     def collect(self) -> dict[str, Any]:
         entries = {e.name: e.stat(follow_symlinks=False).st_mtime for e in os.scandir(self.opt())}
-        links, mtimes = symlinks_in(self.ctx.config.loose_dirs)
-        return {"opt": self.opt(), "entries": entries, "symlinks": links, "link_mtimes": mtimes}
+        links, resolved, mtimes = symlinks_in(self.ctx.config.loose_dirs)
+        return {"opt": self.opt(), "entries": entries, "symlinks": links,
+                "resolved": resolved, "link_mtimes": mtimes}
 
     def parse(self, raw: dict[str, Any]) -> list[Package]:
         opt = raw["opt"]
@@ -1013,10 +1084,11 @@ class WebiAdapter(Adapter):
             m = WEBI_DIR_RE.match(entry)
             if m:
                 versions.setdefault(m["name"], {})[m["version"]] = entry
-        # which link points into which versioned dir
+        # which link points into which versioned dir — through the full chain
+        # (review R16), so an alias hop does not hide the versioned root
         linked: dict[str, list[str]] = {}  # dirname -> [link paths]
-        for link, target in raw["symlinks"].items():
-            absolute = target if os.path.isabs(target) else os.path.normpath(os.path.join(os.path.dirname(link), target))
+        for link in raw["symlinks"]:
+            absolute = raw["resolved"][link]
             if absolute.startswith(opt + "/"):
                 dirname = absolute[len(opt) + 1:].split("/", 1)[0]
                 linked.setdefault(dirname, []).append(link)
@@ -1081,11 +1153,12 @@ class LooseAdapter(Adapter):
                     continue
                 if e.path in self.ctx.claimed:
                     continue
-                rec: dict[str, Any] = {"path": e.path, "is_symlink": e.is_symlink(), "target": None,
+                rec: dict[str, Any] = {"path": e.path, "is_symlink": e.is_symlink(), "target": None, "resolved": None,
                                        "mtime": e.stat(follow_symlinks=False).st_mtime, "head": "", "version": None}
                 if e.is_symlink():
                     try:
                         rec["target"] = os.readlink(e.path)
+                        rec["resolved"] = os.path.realpath(e.path)
                     except OSError:
                         pass
                 try:
@@ -1116,9 +1189,10 @@ class LooseAdapter(Adapter):
             out.append(Package(
                 name=name, version=rec.get("version"), source=self.id, scope=scope, path=path, bins=[name],
                 installed_at=iso_from_epoch(rec["mtime"]), installed_at_basis=f"mtime:{path}", requested=True,
-                origin=target,
+                # the resolved chain is what makes a multi-hop launcher legible
+                origin=rec.get("resolved") or target,
                 commands=self.cmds(remove=f"rm -- {shq(path)}", info=f"file {shq(path)}"),
-                extra={"kind": kind, "target": target},
+                extra={"kind": kind, "target": target, "resolved": rec.get("resolved")},
             ))
         return out
 
@@ -1215,15 +1289,23 @@ class SchemaError(Exception):
     """A cache or snapshot file is not schema 1."""
 
 
-def envelope(sources: list[Source], packages: list[Package]) -> dict[str, Any]:
+def envelope(sources: list[Source], packages: list[Package],
+             options: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "schema": SCHEMA,
         "generated_at": datetime.now(LOCAL_TZ).isoformat(timespec="seconds"),
         "host": os.uname().nodename,
         "pkgs_version": VERSION,
+        # collection options, so a diff can tell a scope change from an
+        # uninstallation (review R01); missing in pre-options envelopes
+        "options": dict(options or {}),
         "sources": [s.to_dict() for s in sources],
         "packages": [p.to_dict() for p in sorted(packages, key=Package.key)],
     }
+
+
+def ctx_options(ctx: Context) -> dict[str, Any]:
+    return {"all_apt": ctx.all_apt, "probe_versions": ctx.probe_versions}
 
 
 def package_from_dict(d: dict[str, Any]) -> Package:
@@ -1248,11 +1330,19 @@ def write_cache(env: dict[str, Any]) -> None:
     p = cache_path()
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".json.tmp")
+        tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(env, indent=1), encoding="utf-8")
         os.replace(tmp, p)
     except OSError:
         pass  # a cache is a convenience; never fail the run over it
+
+
+def write_cache_when_complete(sources: list[Source], packages: list[Package], ctx: Context) -> None:
+    """The cache is last-known-good: a run with failed sources must not replace
+    a complete inventory with partial data (review R01)."""
+    if exit_code_for(sources) != 0:
+        return
+    write_cache(envelope(sources, packages, ctx_options(ctx)))
 
 
 def read_cache() -> dict[str, Any] | None:
@@ -1333,6 +1423,7 @@ def table_width(args: argparse.Namespace) -> int | None:
 def emit_jsonl(ctx: Context) -> int:
     adapters = build_adapters(ctx)
     start = {"event": "start", "schema": SCHEMA, "generated_at": datetime.now(LOCAL_TZ).isoformat(timespec="seconds"),
+             "options": ctx_options(ctx),
              "sources": [{"id": a.id, "label": a.label, "available": a.available() if ctx.enabled(a.id) else False,
                           "enabled": ctx.enabled(a.id)} for a in adapters]}
     print(json.dumps(start), flush=True)
@@ -1341,7 +1432,7 @@ def emit_jsonl(ctx: Context) -> int:
         print(json.dumps({"event": "source", "source": src.to_dict(), "packages": [p.to_dict() for p in packages]}), flush=True)
 
     sources, packages = run_adapters(adapters, ctx, on_source)
-    write_cache(envelope(sources, packages))
+    write_cache_when_complete(sources, packages, ctx)
     rc = exit_code_for(sources)
     print(json.dumps({"event": "end", "exit": rc}), flush=True)
     return rc
@@ -1357,7 +1448,7 @@ def load_inventory(args: argparse.Namespace, ctx: Context) -> tuple[list[Source]
         sources = [Source(**s) for s in env["sources"]]
         return sources, [package_from_dict(p) for p in env["packages"]], exit_code_for(sources)
     sources, packages = inventory(ctx)
-    write_cache(envelope(sources, packages))
+    write_cache_when_complete(sources, packages, ctx)
     return sources, packages, exit_code_for(sources)
 
 
@@ -1375,7 +1466,8 @@ def cmd_list(args: argparse.Namespace, ctx: Context) -> int:
         return rc
     packages = sort_packages(filter_packages(packages, args.query, args.source), args.sort)
     if args.json:
-        print(json.dumps(envelope(sources, packages), indent=1))
+        opts = {} if getattr(args, "cached", False) else ctx_options(ctx)
+        print(json.dumps(envelope(sources, packages, opts), indent=1))
     else:
         print(render_table(packages, ["name", "version", "source", "installed", "path"], table_width(args),
                            lambda p: relative_time(p.installed_at)), end="")
@@ -1509,28 +1601,78 @@ def pick_baseline(snaps: list[tuple[str, datetime, Path]], since: str | None, no
     return candidates[-1] if candidates else None
 
 
+def source_state(s: dict[str, Any]) -> str:
+    """Observation state of a source report: ok/error/unavailable/disabled."""
+    if not s.get("enabled", True):
+        return "disabled"
+    if not s.get("available", True):
+        return "unavailable"
+    if s.get("error"):
+        return "error"
+    return "ok"
+
+
+def _envelope_options(env: dict[str, Any]) -> dict[str, Any]:
+    # pre-options envelopes were collected with the CLI defaults
+    o = env.get("options") or {}
+    return {"all_apt": o.get("all_apt", False), "probe_versions": o.get("probe_versions", False)}
+
+
 def diff_envelopes(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
-    key = lambda p: (p["source"], p["name"])  # noqa: E731
-    o = {key(p): p for p in old["packages"]}
-    n = {key(p): p for p in new["packages"]}
+    """Compare only sources successfully observed on both sides (review R01).
+
+    A failed, disabled, unavailable, or missing source is reported per side in
+    `unobserved`; its packages never become removals or additions. A differing
+    collection scope is reported in `scope_changed` and excludes the affected
+    source from the comparison rather than fabricating changes.
+    """
+    old_states = {s["id"]: source_state(s) for s in old.get("sources", [])}
+    new_states = {s["id"]: source_state(s) for s in new.get("sources", [])}
+    comparable = {sid for sid in old_states.keys() & new_states.keys()
+                  if old_states[sid] == "ok" and new_states[sid] == "ok"}
+    scope_changed: dict[str, Any] = {}
+    changed_excluded: set[str] = set()
+    o_opts, n_opts = _envelope_options(old), _envelope_options(new)
+    if o_opts["all_apt"] != n_opts["all_apt"]:
+        scope_changed["all_apt"] = {"baseline": o_opts["all_apt"], "current": n_opts["all_apt"]}
+        comparable.discard("apt")
+    if o_opts["probe_versions"] != n_opts["probe_versions"]:
+        scope_changed["probe_versions"] = {"baseline": o_opts["probe_versions"],
+                                           "current": n_opts["probe_versions"]}
+        changed_excluded.add("loose")  # scope affects version strings only
+    key = dict_ik
+    o = {key(p): p for p in old["packages"] if p["source"] in comparable}
+    n = {key(p): p for p in new["packages"] if p["source"] in comparable}
     added = [n[k] for k in sorted(n.keys() - o.keys())]
     removed = [o[k] for k in sorted(o.keys() - n.keys())]
     changed = [{"before": o[k], "after": n[k]}
-               for k in sorted(n.keys() & o.keys()) if o[k]["version"] != n[k]["version"]]
-    return {"schema": SCHEMA, "baseline": None, "added": added, "removed": removed, "changed": changed}
+               for k in sorted(n.keys() & o.keys())
+               if o[k]["version"] != n[k]["version"] and o[k]["source"] not in changed_excluded]
+    unobserved = [{"source": sid, "baseline": old_states.get(sid, "missing"),
+                   "current": new_states.get(sid, "missing")}
+                  for sid in sorted((set(old_states) | set(new_states)) - comparable)]
+    d: dict[str, Any] = {"schema": SCHEMA, "baseline": None, "added": added, "removed": removed,
+                         "changed": changed, "unobserved": unobserved}
+    if scope_changed:
+        d["scope_changed"] = scope_changed
+    return d
 
 
 def cmd_snapshot(args: argparse.Namespace, ctx: Context) -> int:
     sources, packages = inventory(ctx)
-    env = envelope(sources, packages)
-    write_cache(env)
+    env = envelope(sources, packages, ctx_options(ctx))
+    write_cache_when_complete(sources, packages, ctx)
     try:
         p = write_snapshot(env, args.label)
     except ValueError as e:
         print(f"pkgs: {e}", file=sys.stderr)
         return 1
     if args.json:
-        print(json.dumps({"schema": SCHEMA, "id": p.stem, "path": str(p), "packages": len(packages)}))
+        # summary carries completeness: an incomplete snapshot is written but
+        # marked, never silently passed off as a full observation (review R01)
+        errors = {s.id: s.error for s in sources if s.error}
+        print(json.dumps({"schema": SCHEMA, "id": p.stem, "path": str(p), "packages": len(packages),
+                          "complete": not errors, "errors": errors}))
     else:
         print(p.stem)
         print_errors(sources)
@@ -1554,14 +1696,15 @@ def cmd_diff(args: argparse.Namespace, ctx: Context) -> int:
         print(f"pkgs: {e}", file=sys.stderr)
         return 3
     sources, packages = inventory(ctx)
-    new = envelope(sources, packages)
-    write_cache(new)
+    new = envelope(sources, packages, ctx_options(ctx))
+    write_cache_when_complete(sources, packages, ctx)
     d = diff_envelopes(old, new)
     d["baseline"] = sid
     if args.source:
         for k in ("added", "removed"):
             d[k] = [p for p in d[k] if p["source"] in args.source]
         d["changed"] = [c for c in d["changed"] if c["after"]["source"] in args.source]
+        d["unobserved"] = [u for u in d["unobserved"] if u["source"] in args.source]
     if args.json:
         print(json.dumps(d, indent=1))
         return exit_code_for(sources)
@@ -1579,6 +1722,13 @@ def cmd_diff(args: argparse.Namespace, ctx: Context) -> int:
             p.extra["change"] = f"{c['before']['version'] or '–'} → {c['after']['version'] or '–'}"
             rows.append(p)
         print(render_table(rows, ["name", "change", "source", "path"], table_width(args), lambda p: "–"), end="")
+    if d["unobserved"]:
+        print(f"\nNOT COMPARED ({len(d['unobserved'])})")
+        for u in d["unobserved"]:
+            print(f"  {u['source']}: baseline {u['baseline']}, current {u['current']}")
+    if d.get("scope_changed"):
+        for k, v in d["scope_changed"].items():
+            print(f"  scope {k} changed: baseline {v['baseline']}, current {v['current']}")
     print_errors(sources)
     return exit_code_for(sources)
 
@@ -1610,7 +1760,8 @@ def cmd_recent(args: argparse.Namespace, ctx: Context) -> int:
         return rc
     packages = recent_packages(filter_packages(packages, [], args.source), since)
     if args.json:
-        print(json.dumps(envelope(sources, packages), indent=1))
+        opts = {} if getattr(args, "cached", False) else ctx_options(ctx)
+        print(json.dumps(envelope(sources, packages, opts), indent=1))
     else:
         print(render_table(packages, ["name", "version", "source", "installed", "path"], table_width(args),
                            lambda p: absolute_time(p.installed_at)), end="")
@@ -1669,14 +1820,34 @@ def which_one(bin_name: str, packages: list[Package], ctx: Context, dpkg_lookup:
     if not found:
         return {"bin": bin_name, "found": False, "chain": [], "package": None, "attribution": None}
     links = chain(found)
-    link_set = set(links)
-    match = next((p for p in packages if p.path in link_set), None)
-    if match is None:
-        by_bin = [p for p in packages if bin_name in p.bins]
-        match = by_bin[0] if len(by_bin) == 1 else next((p for p in by_bin if p.source != "loose"), by_bin[0] if by_bin else None)
-    attribution = match.source if match else attribute_path(links[-1], ctx, dpkg_lookup)
-    return {"bin": bin_name, "found": True, "chain": links, "package": match.to_dict() if match else None,
-            "attribution": attribution}
+    # Rank ownership evidence (review R02): the exact selected path first, then
+    # deeper chain members — a shared dispatcher (e.g. /usr/bin/snap) earlier
+    # in the chain must not beat the launcher the user actually selected.
+    ranked: list[tuple[int, Package]] = []
+    for p in packages:
+        if p.path == found:
+            ranked.append((0, p))
+        elif p.path in links:
+            ranked.append((1 + links.index(p.path), p))
+    if ranked:
+        ranked.sort(key=lambda t: t[0])
+        top = [p for r, p in ranked if r == ranked[0][0]]
+        if len(top) == 1:
+            return {"bin": bin_name, "found": True, "chain": links, "package": top[0].to_dict(),
+                    "attribution": top[0].source}
+        return {"bin": bin_name, "found": True, "chain": links, "package": None, "attribution": "ambiguous",
+                "candidates": [{"source": p.source, "name": p.name, "path": p.path} for p in top]}
+    by_bin = [p for p in packages if bin_name in p.bins]
+    if len({p.key() for p in by_bin}) == 1:
+        return {"bin": bin_name, "found": True, "chain": links, "package": by_bin[0].to_dict(),
+                "attribution": by_bin[0].source}
+    if by_bin:
+        # several packages expose this name and none owns the selected path:
+        # the evidence does not resolve it, so say so instead of guessing
+        return {"bin": bin_name, "found": True, "chain": links, "package": None, "attribution": "ambiguous",
+                "candidates": [{"source": p.source, "name": p.name, "path": p.path} for p in by_bin]}
+    return {"bin": bin_name, "found": True, "chain": links, "package": None,
+            "attribution": attribute_path(links[-1], ctx, dpkg_lookup)}
 
 
 def cmd_which(args: argparse.Namespace, ctx: Context) -> int:
@@ -1699,7 +1870,12 @@ def cmd_which(args: argparse.Namespace, ctx: Context) -> int:
                 for k, v in p["commands"].items():
                     print(f"  {k:<8}{v}")
             else:
-                print(f"  {r['attribution']} (not in inventory)")
+                if r.get("candidates"):
+                    print("  ambiguous; candidates:")
+                    for c in r["candidates"]:
+                        print(f"    {c['source']}: {c['name']}  {abbrev_home(c['path'])}")
+                else:
+                    print(f"  {r['attribution']} (not in inventory)")
     return 1 if any(not r["found"] for r in results) else rc
 
 

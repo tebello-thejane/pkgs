@@ -131,10 +131,18 @@ running adapters; exit 3 if none. Every successful full run overwrites `last.jso
 ### 5.2 `which`
 
 For each `BIN`: `shutil.which`, then the symlink chain (`os.readlink` step by step, then
-`realpath`), then a match against the inventory by `path` or by `bins[]`, then, if no
-inventory match, a path-prefix attribution (§8.11). Prints the chain and the matched record;
-with `--json`, `{"bin", "found", "chain": [...], "package": <Package>|null, "attribution": "…"}`.
-Exit 1 if any `BIN` is not on PATH.
+`realpath`). Ownership is ranked, not guessed from the first match (review R02): a package
+whose `path` is exactly the selected executable wins outright; failing that, a package whose
+`path` occurs earlier in the chain wins over one occurring later — a shared dispatcher (e.g.
+apt `snapd` at `/usr/bin/snap`) must never outrank the exact launcher the chain resolved from
+(e.g. `/snap/bin/glow`). If no `path` in the chain matches, fall back to `bins[]`; if exactly
+one distinct package exposes that name, it is the match; if more than one does and none can be
+ranked by path, the result is `"attribution": "ambiguous"` with a `candidates` list rather than
+an arbitrary pick. Only when nothing in the inventory can be implicated does a path-prefix
+attribution (§8.11) apply. Prints the chain and the matched record, or the ambiguous candidates;
+with `--json`, `{"bin", "found", "chain": [...], "package": <Package>|null, "attribution": "…",
+"candidates": [...]}` (`candidates` present only when ambiguous). Exit 1 if any `BIN` is not on
+PATH.
 
 ### 5.3 `recent`
 
@@ -151,24 +159,36 @@ One row per adapter: `ID  LABEL  AVAILABLE  ENABLED  COUNT  TIME  ERROR`. Runs t
 
 `snapshot` runs a full inventory and writes `$XDG_STATE_HOME/pkgs/snapshots/<ts>[-<label>].json`
 where `<ts>` is `YYYYMMDDTHHMMSS` local time and `<label>` is `[A-Za-z0-9_-]{1,32}`. The
-file is the §6.1 envelope verbatim. Prints the snapshot id (the filename stem).
+file is the §6.1 envelope verbatim, written even when a source failed (§10) — a snapshot is
+never withheld, but its per-source `error` fields say what was not observed, and `--json` also
+reports `"complete": false` with an `errors` map so a consumer never treats an incomplete
+snapshot as a full one implicitly.
 
 `diff` picks a baseline: the newest snapshot whose timestamp is `<= now - DUR` (or `<= DATE`),
 or the snapshot with that `LABEL`/`ID`; with no `--since`, the newest snapshot. It then runs a
-fresh inventory and prints three sections, `ADDED`, `REMOVED`, `CHANGED`, keyed on
-`(source, name)`. `CHANGED` means the version string differs. Exit 3 when no snapshot
-qualifies, with a message naming the oldest snapshot that does exist.
+fresh inventory and compares only the sources that were **successfully observed on both
+sides** — a source that is disabled, unavailable, errored, or altogether missing from either
+snapshot is excluded from `ADDED`/`REMOVED`/`CHANGED` and listed instead under `NOT COMPARED`
+(§6.1's `unobserved`). A source that cannot be observed must never be translated into
+uninstallations, and a source that only just recovered must never be translated into mass
+installations. A differing collection scope between the two snapshots (`--all-apt`,
+`--probe-versions`) is reported separately (`scope_changed`) and excludes only the affected
+source's comparison, rather than being read as a wave of removals. `CHANGED` means the version
+string differs, keyed on `(source, instance_id)` (§6.2). Exit 3 when no snapshot qualifies,
+with a message naming the oldest snapshot that does exist.
 
 JSON shapes (consumed by the TUIs):
 
 ```json
 // pkgs snapshot --json
-{"schema": 1, "id": "20260923T150000-baseline", "path": "/home/wsl/.local/state/pkgs/snapshots/20260923T150000-baseline.json", "packages": 461}
+{"schema": 1, "id": "20260923T150000-baseline", "path": "/home/wsl/.local/state/pkgs/snapshots/20260923T150000-baseline.json", "packages": 461, "complete": true, "errors": {}}
 
 // pkgs diff --json
 {"schema": 1, "baseline": "20260923T150000-baseline",
  "added":   [ <Package>, ... ],
  "removed": [ <Package>, ... ],
+ "unobserved": [ {"source": "flatpak", "baseline": "ok", "current": "error"}, ... ],
+ "scope_changed": {"all_apt": {"baseline": true, "current": false}},
  "changed": [ {"before": <Package>, "after": <Package>}, ... ]}
 ```
 
@@ -202,10 +222,22 @@ Consumers depend on this section. Additive changes bump nothing; renames or remo
   "generated_at": "2026-09-23T15:40:12+02:00",
   "host": "wsl-box",
   "pkgs_version": "0.1.0",
+  "options": {"all_apt": false, "probe_versions": false},
   "sources": [ <Source>, ... ],
   "packages": [ <Package>, ... ]
 }
 ```
+
+`options` records the collection scope used for this run (additive field; absent in envelopes
+written before this field existed, which `diff` treats as the CLI defaults). It exists so `diff`
+can tell a scope change (`--all-apt`, `--probe-versions`) from an actual uninstallation (§5.5),
+and so a consumer never has to guess what a cached inventory was collected with.
+
+`$XDG_CACHE_HOME/pkgs/last.json` is **last-known-good**, not merely the latest run: a write
+only happens when every source reported successfully (`error` null on every `Source`, §6.4). A
+run with a failed adapter never replaces a complete cache with partial data; the failed run's
+result is still returned to the caller and still an exit-2 table/JSON, it is simply not
+persisted as the new "cached" baseline.
 
 ### 6.2 `Package`
 
@@ -245,8 +277,22 @@ Consumers depend on this section. Additive changes bump nothing; renames or remo
 | `commands` | object | keys `remove`, `upgrade`, `info`; each a shell string or absent |
 | `extra` | object | adapter-specific, documented per adapter in §8 |
 
-Ordering in the envelope is `(source, name)`. `(source, name)` is the identity key
-everywhere (diff, TUI selection).
+Ordering in the envelope is `(source, name)`, the *display* key. `(source, name)` is not
+always unique: a Flatpak app can be installed twice (user and system, or two branches of the
+same ref), two `loose` files can share a basename, and an apt package can be installed for two
+architectures at once. Every row is a distinct **installed instance**, and identity for diff,
+selection, and ownership everywhere is `(source, instance_id)`:
+
+| source | `instance_id` |
+|---|---|
+| `flatpak` | `"<installation>/<ref>"` (`extra.installation` + `extra.ref`) |
+| `loose` | `path` (the absolute file path) |
+| `apt` | `"<name>:<arch>"` when `extra.arch` is set, else `name` |
+| every other adapter | `name` |
+
+`instance_id` is derived from fields every record already carries (§8), so old envelopes and
+snapshots need no migration and no schema bump. Both TUIs and `pkgs.py` itself compute it the
+same way (`instance_id()` / `Package.key` in the TUI) rather than storing it as a field.
 
 ### 6.3 Commands are strings, never executed
 
@@ -346,9 +392,10 @@ a `ThreadPoolExecutor`, each bounded by `adapter_timeout_s`.
 ### 8.1 `apt` (system)
 
 - available: `/var/lib/dpkg/status` exists.
-- collect: `apt-mark showmanual` (set M); `dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\t${db:Status-Status}\n'`; for each package, the `.list` file under `/var/lib/dpkg/info/` (`<pkg>.list`, falling back to `<pkg>:<arch>.list`): its mtime and its lines.
-- parse: status must be `installed`. `requested = name in M`. Without `--all-apt`, only requested packages are emitted. `bins` = basenames of `.list` lines whose parent directory is one of `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`, `/usr/local/bin`, `/usr/games`. `path` = first such line. `installed_at` = `.list` mtime (this is last install/upgrade time; documented in `installed_at_basis`). `origin` = null (apt policy lookups are too slow for 351 packages). `extra = {"arch": …}`.
+- collect: `apt-mark showmanual` (set M); `dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\t${db:Status-Status}\n'`; for each `(package, arch)`, the `.list` file under `/var/lib/dpkg/info/` (`<pkg>.list`, falling back to `<pkg>:<arch>.list`), keyed by `<name>:<arch>` so simultaneous architectures of one package do not collide: its mtime and its lines.
+- parse: status must be `installed`. `requested = name in M`. Without `--all-apt`, only requested packages are emitted. `bins` = basenames of `.list` lines whose parent directory is one of `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`, `/usr/local/bin`, `/usr/games`. `path` = first such line. `installed_at` = `.list` mtime (this is last install/upgrade time; documented in `installed_at_basis`). `origin` = null (apt policy lookups are too slow for 351 packages). `extra = {"arch": …, "bin_paths": […]}` — `bin_paths` is the exact list of files this package installs into a bin dir, used as ownership evidence by `loose` (§8.11) instead of a basename search.
 - commands: `sudo apt remove NAME`, `sudo apt install --only-upgrade NAME`, `apt show NAME`.
+- instance identity: `"<name>:<arch>"` when two architectures of a package are installed at once (§6.2).
 
 ### 8.2 `snap` (system)
 
@@ -360,9 +407,10 @@ a `ThreadPoolExecutor`, each bounded by `adapter_timeout_s`.
 ### 8.3 `flatpak` (system or user per row)
 
 - available: `flatpak` on PATH.
-- collect: `flatpak list --columns=application,version,origin,installation,ref`; `flatpak list --app --columns=application` (set A); mtime of `<root>/app/<id>/current` or `<root>/runtime/<id>/current` where root is `/var/lib/flatpak` or `~/.local/share/flatpak`.
-- parse: dedupe on `(application, installation, ref)`. `requested = application in A`. `scope` = `"system"` if installation is `system` else `"user"`. `bins = [application]` only when a launcher `<root>/exports/bin/<application>` exists. `origin` = origin column. `extra = {"ref", "installation"}`.
-- commands: `flatpak uninstall NAME`, `flatpak update NAME`, `flatpak info NAME`; prefix `sudo` when scope is system and `flatpak` reports the system installation is not user-writable (check: `os.access("/var/lib/flatpak", os.W_OK)`).
+- collect: `flatpak list --columns=application,version,origin,installation,ref`; `flatpak list --app --columns=application` (set A); mtime of `<root>/app/<id>/current` or `<root>/runtime/<id>/current` where root is `/var/lib/flatpak` or `~/.local/share/flatpak`; exports listed **per installation** (`<root>/exports/bin` for each of `user` and `system` separately, never merged).
+- parse: dedupe on `(application, installation, ref)` — every branch is its own row (§6.2); a `23.08` and a `23.08-extra` branch of the same runtime are two distinct installed instances, not one. `requested = application in A`. `scope` = `"system"` if installation is `system` else `"user"`. `bins = [application]` only when a launcher `<root>/exports/bin/<application>` exists **in that row's own installation** — an export recorded under `user` must never grant `bins` to a `system` row for the same app. `origin` = origin column. `extra = {"ref", "installation"}`.
+- commands: target this row's exact installed instance, never the bare application name, so a user+system pair or a branch choice cannot collide: `flatpak uninstall <inst-flag> REF`, `flatpak update <inst-flag> REF`, `flatpak info <inst-flag> REF`, where `<inst-flag>` is `--user`, `--system`, or `--installation=<name>` for a named additional installation, and `REF` is the full `extra.ref` (e.g. `com.vscodium.codium/x86_64/stable`). Prefix `sudo` when scope is system and `flatpak` reports the system installation is not user-writable (check: `os.access("/var/lib/flatpak", os.W_OK)`).
+- instance identity: `"<installation>/<ref>"` (§6.2).
 
 ### 8.4 `brew` (user)
 
@@ -402,18 +450,25 @@ a `ThreadPoolExecutor`, each bounded by `adapter_timeout_s`.
 ### 8.10 `webi` (user)
 
 - available: `~/.local/opt` exists.
-- collect: directory entries of `~/.local/opt`; for every symlink in `loose_dirs`, its target.
-- parse: entries matching `^(?P<name>.+)-v(?P<version>\d[^/]*)$` are versioned installs. Group by `name`; the *active* version is the one some `loose_dirs` symlink resolves into; if none does, the highest version string wins and `extra.active = false`. One `Package` per name; `extra = {"versions": [all], "active": bool, "dir": "<name>-v<ver>"}`. `bins` = the symlink basenames resolving into that dir. `installed_at` = mtime of the bin symlink (`lstat`), else the dir. `origin = "webi"`.
+- collect: directory entries of `~/.local/opt`; for every symlink in `loose_dirs`, its raw target (`readlink`) and its fully resolved target (`os.path.realpath`, which also resolves an intermediate directory symlink such as an unversioned `opt/tool` alias, not just a chain of file symlinks).
+- parse: entries matching `^(?P<name>.+)-v(?P<version>\d[^/]*)$` are versioned installs. Group by `name`; the *active* version is the one some `loose_dirs` symlink *resolves into via its full chain*, not merely its first hop — a launcher through `opt/tool/bin/tool` where `opt/tool -> tool-v1.0` must attribute to `tool-v1.0`; if none does, the highest version string wins and `extra.active = false`. One `Package` per name; `extra = {"versions": [all], "active": bool, "dir": "<name>-v<ver>"}`. `bins` = the symlink basenames resolving into that dir. `installed_at` = mtime of the bin symlink (`lstat`), else the dir. `origin = "webi"`.
 - commands: remove `rm -- '<bin symlink>' && rm -rf -- '~/.local/opt/<name>-v<ver>'`; upgrade `webi <name>`; info `ls -la '~/.local/opt/<name>-v<ver>'`. Bare toolchain dirs (`node`, `go`, `bun` without `-v`) are ignored; their versioned siblings cover them.
 
 ### 8.11 `loose` (user or system by directory)
 
 Runs last, after every other adapter has reported, and receives the set of paths already
-claimed (every `path`, every `bins[]` entry resolved in `loose_dirs`, every uv `install-path`,
-every webi symlink).
+claimed. Each adapter contributes its own **exact exposed paths** via `exposed_paths(pkg)`
+(default: the primary `path` plus each `bins[]` entry resolved beside it in the same install
+prefix; `apt` overrides this with its `.list`-derived `bin_paths`; a node-global adapter
+overrides it with `<prefix>/bin/<bin>`). A basename found in one `loose_dirs` directory is
+never treated as evidence that a same-named binary in a *different* directory belongs to the
+same package — an apt `/usr/bin/tool` must not suppress an unrelated `~/.local/bin/tool`.
 
-- collect: entries of each `loose_dirs` directory (`os.scandir`, `lstat`, `readlink` chain).
-- parse: skip directories, skip claimed paths. One `Package` per remaining entry. `name = basename`, `version = null` unless `--probe-versions` succeeded, `bins = [basename]`, `path` = the entry. `installed_at` = `lstat` mtime. `scope` = `"system"` for `/usr/local/bin`, else `"user"`. `origin` = the resolved target when the entry is a symlink (this is what makes `~/.local/bin/claude -> ~/.local/share/claude/versions/2.1.280` legible), else null. `extra = {"kind": "elf"|"script"|"windows-pe"|"symlink"|"other", "target": …}` where kind is decided from the first bytes (`\x7fELF`, `#!`, `MZ`).
+- collect: entries of each `loose_dirs` directory (`os.scandir`, `lstat`, `readlink`, and the
+  fully resolved target via `os.path.realpath`).
+- parse: skip directories, skip claimed paths. One `Package` per remaining entry. `name = basename`, `version = null` unless `--probe-versions` succeeded, `bins = [basename]`, `path` = the entry. `installed_at` = `lstat` mtime. `scope` = `"system"` for `/usr/local/bin`, else `"user"`. `origin` = the fully resolved target when the entry is a symlink (this is what makes a multi-hop launcher such as `~/.local/bin/claude -> ~/.local/share/claude/versions/2.1.280` legible even through an intermediate alias), else null. `extra = {"kind": "elf"|"script"|"windows-pe"|"symlink"|"other", "target": <raw readlink>, "resolved": <realpath or null>}` where kind is decided from the first bytes (`\x7fELF`, `#!`, `MZ`).
+- instance identity: `path`, the absolute file path (§6.2) — two loose files that happen to
+  share a basename are distinct installed instances.
 - commands: remove `rm -- '<path>'`; info `file '<path>'`; no upgrade.
 
 Path-prefix attribution used by `which` when nothing claims a binary: `/snap/bin` → snap;
