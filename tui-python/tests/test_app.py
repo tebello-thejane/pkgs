@@ -426,5 +426,102 @@ async def test_details_pane_content(tmp_path):
         assert "profile release" in text
 
 
+# ─────────── Task 11: views ───────────
+
+
+async def test_recent_view_and_window_cycle(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("n")
+        await pilot.pause()
+        assert app.view == "recent" and "recent · 7d" in header(app)
+        # At least one of the freshest packages shows up in the recent view
+        assert any(n in names(app) for n in ("ekphos", "markdown-tui-explorer", "mdtui", "treemd", "topgrade"))
+        await pilot.press("N")
+        await pilot.pause()
+        assert "recent · 30d" in header(app)
+        await pilot.press("N")
+        await pilot.pause()
+        # all-time: at least ekphos, btop and some old installs (snap/flatpak)
+        assert "ekphos" in names(app) and "btop" in names(app)
+        await pilot.press("N", "N")
+        await pilot.pause()
+        assert "recent · 24h" in header(app)
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.view == "all" and table(app).row_count > 1
+    assert 'recent_window = "24h"' in (tmp_path / "state" / "pkgs-tui" / "state.toml").read_text()
+
+
+async def test_n_again_returns_to_all(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("n", "n")
+        await pilot.pause()
+        assert app.view == "all"
+
+
+async def test_diff_view_shows_changes(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("d")
+        await pilot.pause()
+        assert app.view == "diff" and "diff vs 20260916T090000" in header(app)
+        assert app.current_sort == "source"
+        # Diff contains ekphos (added), tokei (removed), markdown-tui-explorer (changed)
+        assert "ekphos" in names(app) and "tokei" in names(app)
+        # CHANGE column shows change labels
+        labels = [str(table(app).get_row_at(i)[3]).strip() for i in range(table(app).row_count)]
+        assert any("added" in l for l in labels)
+        assert any("removed" in l for l in labels)
+        assert any("changed" in l for l in labels)
+
+
+async def test_diff_without_snapshot_shows_hint(tmp_path):
+    app = make_app(tmp_path, no_snapshot=True)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("d")
+        await pilot.pause()
+        assert table(app).row_count == 0
+        d = app.query_one("#details", Static)
+        text = str(d.render())
+        assert "No snapshot yet" in text and "w" in text
+
+
+async def test_w_confirms_then_writes_snapshot(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("w")
+        await pilot.pause()
+        assert isinstance(app.screen, m.ConfirmScreen)
+        await pilot.press("n")
+        await pilot.pause()
+        assert "snapshot" not in (tmp_path / "pkgs.log").read_text()
+        await pilot.press("w", "y")
+        await settle(app, pilot)
+        assert "snapshot --json" in (tmp_path / "pkgs.log").read_text()
+        assert "snapshot" in (app.last_toast or "")
+
+
+async def test_help_lists_keys_and_clipboard_backend(tmp_path):
+    app = make_app(tmp_path)
+    async with app.run_test(size=SIZE) as pilot:
+        await settle(app, pilot)
+        await pilot.press("question_mark")
+        await pilot.pause()
+        assert isinstance(app.screen, m.HelpScreen)
+        text = app.screen.text
+        assert "filter" in text and "quit" in text
+        assert "recording" in text
+        await pilot.press("j")
+        await pilot.pause()
+        assert not isinstance(app.screen, m.HelpScreen)
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v", "-o", "asyncio_mode=auto", *sys.argv[1:]]))

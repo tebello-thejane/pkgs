@@ -714,6 +714,11 @@ class PkgsTuiApp(App[None]):
         Binding("tab", "focus_toggle", "Sidebar/table", show=False, priority=True),
         Binding("slash", "focus_filter", "Filter"),
         Binding("escape", "escape", "Back", show=False),
+        Binding("n", "view_recent", "Recent"),
+        Binding("N", "cycle_window", "Window", show=False),
+        Binding("d", "view_diff", "Diff"),
+        Binding("w", "write_snapshot", "Snapshot"),
+        Binding("question_mark", "help", "Help"),
         Binding("enter", "toggle_details", "Details", show=False),
         Binding("s", "cycle_sort", "Sort"),
         Binding("r", "refresh", "Refresh"),
@@ -811,7 +816,10 @@ class PkgsTuiApp(App[None]):
     def _set_columns(self) -> None:
         tbl = self.query_one("#table", DataTable)
         tbl.clear(columns=True)
-        tbl.add_columns("NAME", "VERSION", "SOURCE", "INSTALLED", "PATH")
+        if self.view == "diff":
+            tbl.add_columns("NAME", "VERSION", "SOURCE", "CHANGE", "PATH")
+        else:
+            tbl.add_columns("NAME", "VERSION", "SOURCE", "INSTALLED", "PATH")
 
     def _load_cache(self) -> None:
         try:
@@ -935,7 +943,13 @@ class PkgsTuiApp(App[None]):
             badge = "live…"
         else:
             badge = "live"
-        h.update(f"pkgs-tui ─ {badge} · {total} pkgs")
+        view_label = ""
+        if self.view == "recent":
+            view_label = f" · recent · {self.state.recent_window}"
+        elif self.view == "diff":
+            bid = self.diff.baseline_id if self.diff else "?"
+            view_label = f" · diff vs {bid}"
+        h.update(f"pkgs-tui ─ {badge}{view_label} · {total} pkgs")
 
     async def _render_sidebar(self) -> None:
         sb = self.query_one("#sources", SourcesSidebar)
@@ -974,24 +988,27 @@ class PkgsTuiApp(App[None]):
 
     async def _render_table(self) -> None:
         tbl = self.query_one("#table", DataTable)
-        # Selection identity preserved only when the user explicitly triggered a refresh/sort cycle.
         previous_key = self.selected_key() if self._preserve_selection else None
         self._preserve_selection = False
         tbl.clear()
         self._row_index = {}
-        rows = self.visible_rows()
-        for p in rows:
+        diff_map = {r.package.key: r for r in self.diff_rows()}
+        for p in self.visible_rows():
             cells = [
                 p.name,
                 str(p.version) if p.version else self.glyphs.dash,
                 p.source,
-                relative_time(p.installed_at, self.now(), self.glyphs),
-                abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis),
             ]
+            if self.view == "diff":
+                dr = diff_map.get(p.key)
+                cells.append(dr.label if dr else self.glyphs.dash)
+            else:
+                cells.append(relative_time(p.installed_at, self.now(), self.glyphs))
+            cells.append(abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis))
             tbl.add_row(*cells, key=row_key(p.key))
             self._row_index[p.key] = p
         if previous_key is not None and previous_key in self._row_index:
-            new_row_idx = next((i for i, p in enumerate(rows) if p.key == previous_key), None)
+            new_row_idx = next((i for i, p in enumerate(self.visible_rows()) if p.key == previous_key), None)
             if new_row_idx is not None:
                 tbl.move_cursor(row=new_row_idx)
 
@@ -999,7 +1016,10 @@ class PkgsTuiApp(App[None]):
         d = self.query_one("#details", Static)
         p = self.selected_package()
         if p is None:
-            d.update("")
+            if self.view == "diff" and self.diff_error:
+                d.update(self.diff_error)
+            else:
+                d.update("")
             return
         lines = [
             f"{p.name} {p.version or self.glyphs.dash} · {p.source} · {p.scope} · {'requested' if p.requested else 'auto'}",
@@ -1007,6 +1027,12 @@ class PkgsTuiApp(App[None]):
             f"path   {abbreviate_path(p.path, 0, self.home, self.glyphs.ellipsis):<60}  bins  {', '.join(p.bins) if p.bins else self.glyphs.dash}",
             f"origin {p.origin or self.glyphs.dash}",
         ]
+        # Diff view: prepend baseline info if changed/removed
+        if self.view == "diff":
+            for r in self.diff_rows():
+                if r.package.key == p.key and r.change == "changed" and r.before is not None:
+                    lines.insert(0, f"change {r.label} (baseline {r.before.version})")
+                    break
         for key, cmd in p.commands.items():
             hint = {"remove": "x", "upgrade": "u", "info": "i"}.get(key, "?")
             lines.append(f"{key:<7} {cmd:<60} [{hint}]")
@@ -1146,7 +1172,80 @@ class PkgsTuiApp(App[None]):
     async def set_view(self, view: str) -> None:
         self.view = view
         self._set_columns()
+        if view == "diff":
+            self._load_diff()
         await self.refresh_all()
+
+    def _load_diff(self) -> None:
+        self.diff = None
+        self.diff_error = None
+        if self.runner is None:
+            return
+        try:
+            self.diff = self.runner.run_diff()
+        except NoSnapshot:
+            self.diff_error = "No snapshot yet. Press w to write one."
+        except PkgsFailed as e:
+            self.diff_error = f"pkgs failed: {e.stderr}"
+        except SchemaMismatch:
+            self.diff_error = "pkgs schema mismatch on diff"
+        except (json.JSONDecodeError, KeyError):
+            self.diff_error = "pkgs failed: unreadable diff output"
+
+    async def action_view_recent(self) -> None:
+        await self.set_view("all" if self.view == "recent" else "recent")
+
+    async def action_cycle_window(self) -> None:
+        i = RECENT_WINDOWS.index(self.state.recent_window)
+        self.state.recent_window = RECENT_WINDOWS[(i + 1) % len(RECENT_WINDOWS)]
+        self._save_state()
+        await self.refresh_all()
+
+    async def action_view_diff(self) -> None:
+        await self.set_view("diff")
+
+    def action_write_snapshot(self) -> None:
+        if self.runner is None:
+            return
+
+        def decided(yes: bool | None) -> None:
+            if yes:
+                self.run_worker(self._write_snapshot, thread=True, group="snapshot")
+
+        self.push_screen(ConfirmScreen("Write snapshot? [y/N]"), decided)
+
+    def _write_snapshot(self) -> None:
+        assert self.runner is not None
+        try:
+            sid = self.runner.run_snapshot()
+        except PkgsFailed as e:
+            self.call_from_thread(self.toast, f"pkgs failed: {e.stderr}")
+            return
+        self.call_from_thread(self._snapshot_written, sid)
+
+    async def _snapshot_written(self, sid: str) -> None:
+        self.toast(f"snapshot {sid} written")
+        if self.view == "diff":
+            self._load_diff()
+        await self.refresh_all()
+
+    def help_text(self) -> str:
+        return (
+            "pkgs-tui keys\n\n"
+            "/ filter        Esc clear filter / back to all view\n"
+            "j k ↑ ↓ move    g G first/last    PgUp PgDn    Enter toggle details\n"
+            "s cycle sort    S toggle sidebar    1-9 toggle source    a all sources\n"
+            "Tab / ← focus sidebar    Tab / → / Esc back to table    Space toggle focused source\n"
+            "n recent view   N cycle window (1h 24h 7d 30d all)\n"
+            "d diff vs last snapshot    w write snapshot (asks first)\n"
+            "x copy remove   u copy upgrade   i copy info   y copy path   Y copy name\n"
+            "r refresh       ? this help      q quit\n\n"
+            f"clipboard: {self.clip.name}\n"
+            "Nothing is ever executed; action keys only copy text."
+        )
+
+    def action_help(self) -> None:
+        self.push_screen(HelpScreen(self.help_text()))
 
     def _table(self) -> DataTable:
         return self.query_one("#table", DataTable)
