@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["textual>=8.2.8,<9"]
 # ///
 """pkgs-tui: full-screen browser over the pkgs inventory. Behaviour: ../SPEC-tui.md.

@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """state.toml round-trip; missing or corrupt files are ignored (SPEC-tui §7)."""

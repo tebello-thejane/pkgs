@@ -6,7 +6,7 @@
 
 **Architecture:** One PEP 723 script with five layers stacked bottom-up: pure helpers (time, paths, fuzzy ranking, sort keys), the data model plus JSONL event parser, the process layer that drives `pkgs`, clipboard and state-file adapters, and the Textual `App` that only composes those. Tests load the script as a module by path and drive the app headlessly with `App.run_test()`; a fake `pkgs` replayer in `../tui-fixtures/bin/pkgs` stands in for the real tool.
 
-**Tech Stack:** Python ≥ 3.11 (`tomllib`), Textual 8.x (8.2.8 verified on this box via `uvx`), Rich `Text` for cell styling, pytest + pytest-asyncio + pytest-textual-snapshot for tests, uv as the only runner.
+**Tech Stack:** Python ≥ 3.14 (`tomllib`), Textual 8.x (8.2.8 verified on this box via `uvx`), Rich `Text` for cell styling, pytest + pytest-asyncio + pytest-textual-snapshot for tests, uv as the only runner.
 
 **Spec:** `../SPEC-tui.md` (behaviour), `../SPEC-pkgs.md` §6 (JSON contract). Read both before any task.
 
@@ -14,7 +14,7 @@
 
 - Every `.py` file starts with `#!/usr/bin/env -S uv run --script` and a `# /// script` block; it is `chmod +x` and invoked as `./path/file.py`. Never `python x.py`, never `pip`, never a virtualenv.
 - App dependencies: exactly `["textual>=8.2.8,<9"]` (bounded: 8.2.8 is the verified version). Test dependencies: `["pytest", "pytest-asyncio", "pytest-textual-snapshot", "textual>=8.2.8,<9"]`.
-- `requires-python = ">=3.11"` everywhere.
+- `requires-python = ">=3.14"` everywhere.
 - The TUI never executes a `commands.*` string, never parses a package manager, never edits `~/.config/pkgs/config.toml` (SPEC-tui §2).
 - JSON schema accepted: `1` only; any other value is reported as `pkgs schema N, this TUI speaks 1` (SPEC-tui §4.6).
 - Identity of a row is `(source, name)` (SPEC-tui §7, §13).
@@ -60,7 +60,7 @@
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Load ../pkgs-tui.py as module `pkgs_tui`. The filename is hyphenated, so importlib."""
@@ -94,7 +94,7 @@ def load_module():
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """The fake pkgs replays fixtures exactly and exits with the code the fixture names."""
@@ -212,7 +212,7 @@ Expected: every test errors with `FileNotFoundError` on `../tui-fixtures/bin/pkg
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Fake `pkgs` for TUI tests (contract: SPEC-tui §11). Replays fixture files from this directory's parent.
@@ -428,7 +428,7 @@ git commit -m "test(tui): add shared pkgs fixtures and fake replayer"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """Table-driven tests for the pure helpers (SPEC-tui §5 INSTALLED/PATH, §7 filter and sort)."""
@@ -574,7 +574,7 @@ Expected: `FileNotFoundError` for `pkgs-tui.py` (module missing).
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["textual"]
 # ///
 """pkgs-tui: full-screen browser over the pkgs inventory. Behaviour: ../SPEC-tui.md.
@@ -780,7 +780,7 @@ git commit -m "feat(tui-python): pure helpers for time, paths, fuzzy rank and so
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """Package/Source parsing, JSONL events and Inventory state transitions (SPEC-tui §4, SPEC-pkgs §6)."""
@@ -1122,7 +1122,7 @@ git commit -m "feat(tui-python): package model, JSONL events and inventory"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """Driving the (fake) pkgs binary: streaming, exit codes, diff, snapshot, cache (SPEC-tui §4)."""
@@ -1399,7 +1399,7 @@ git commit -m "feat(tui-python): pkgs runner with streaming, diff, snapshot and 
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """Clipboard backend selection order and payloads (SPEC-tui §8)."""
@@ -1598,7 +1598,7 @@ git commit -m "feat(tui-python): clipboard backends in spec order"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """state.toml round-trip; missing or corrupt files are ignored (SPEC-tui §7)."""
@@ -1737,7 +1737,7 @@ git commit -m "feat(tui-python): persist sort, sidebar and recent window in stat
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "pytest-asyncio", "textual"]
 # ///
 """Headless app tests via App.run_test() and the fake pkgs (SPEC-tui §4–§9)."""
@@ -3216,7 +3216,7 @@ git commit -m "feat(tui-python): clipboard copy actions with toasts"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "textual"]
 # ///
 """Command line contract (SPEC-tui §9)."""
@@ -3311,7 +3311,7 @@ async def test_ascii_option_swaps_glyphs(tmp_path):
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest", "pytest-asyncio", "pytest-textual-snapshot", "textual"]
 # ///
 """Golden renders. Regenerate deliberately with `./tests/test_snapshots.py --snapshot-update`."""
