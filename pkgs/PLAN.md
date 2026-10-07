@@ -6,13 +6,13 @@
 
 **Architecture:** One file, `pkgs/pkgs.py`. Twelve adapter classes each split into an I/O `collect()` and a pure `parse()`; a runner executes adapters concurrently in a thread pool, runs the `loose` adapter last with the set of paths the others claimed, and produces the schema‑1 envelope. Sub-commands are thin projections over that envelope. Tests feed captured fixture text to `parse()` and never execute a package manager.
 
-**Tech Stack:** Python ≥ 3.11 (`tomllib`), stdlib only: `argparse`, `subprocess`, `concurrent.futures`, `json`, `tomllib`, `dataclasses`, `datetime`, `shutil`, `os`, `re`, `pathlib`. Tests: `pytest` via PEP 723 headers, run with uv.
+**Tech Stack:** Python ≥ 3.14 (`tomllib`; coloured argparse help), stdlib only: `argparse`, `subprocess`, `concurrent.futures`, `json`, `tomllib`, `dataclasses`, `datetime`, `shutil`, `os`, `re`, `pathlib`. Tests: `pytest` via PEP 723 headers, run with uv.
 
 **Spec:** `~/dev/personal/pkgs/SPEC-pkgs.md` (sections cited as §N below). Consumers: `~/dev/personal/pkgs/SPEC-tui.md`.
 
 ## Global Constraints
 
-- Every `.py` file begins with the PEP 723 header `#!/usr/bin/env -S uv run --script` and a `# /// script` block; `pkgs.py` declares `dependencies = []` and `requires-python = ">=3.11"`; test files declare `dependencies = ["pytest"]`. Files are `chmod +x` and invoked as `./path/file.py`. Never `python file.py`, never `pip`.
+- Every `.py` file begins with the PEP 723 header `#!/usr/bin/env -S uv run --script` and a `# /// script` block; `pkgs.py` declares `dependencies = []` and `requires-python = ">=3.14"`; test files declare `dependencies = ["pytest"]`. Files are `chmod +x` and invoked as `./path/file.py`. Never `python file.py`, never `pip`.
 - `pkgs.py` imports nothing outside the standard library (§5).
 - JSON field names, types and the envelope shape are exactly §6; `schema` is the integer `1`.
 - `(source, name)` is the identity key everywhere (§6.2).
@@ -74,7 +74,7 @@ Sections inside `pkgs.py`, in order, marked by `# ── Section ──` comment
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Load ../pkgs.py by path so tests can `from _load import pkgs`.
@@ -107,7 +107,7 @@ def fixture(*parts: str) -> str:
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Package/Source dataclasses serialise to exactly the §6 field set."""
@@ -173,7 +173,7 @@ Expected: FAIL at import: `FileNotFoundError` for `pkgs.py` (the loader cannot f
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """pkgs: one inventory over every package manager on this box.
@@ -288,7 +288,7 @@ git commit -m "feat(pkgs): scaffold with Package and Source model"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Table-driven tests for the pure helpers."""
@@ -539,7 +539,7 @@ git commit -m "feat(pkgs): time, path, duration and subprocess helpers"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """~/.config/pkgs/config.toml parsing and validation (§7)."""
@@ -748,7 +748,7 @@ git commit -m "feat(pkgs): load and validate config.toml"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Runner: concurrency, error isolation, loose-last ordering, claimed set."""
@@ -1044,7 +1044,7 @@ FIXTURE
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Every adapter's pure parse() against verbatim captures from this box."""
@@ -2953,7 +2953,7 @@ git commit -m "feat(pkgs): declarative TOML sources"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Envelope shape, cache round-trip, filtering, sorting, table rendering, jsonl."""
@@ -3411,7 +3411,7 @@ git commit -m "feat(pkgs): envelope, cache, table and jsonl output with list/sou
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """`pkgs which`: chain resolution and attribution."""
@@ -3614,7 +3614,7 @@ git commit -m "feat(pkgs): which with symlink chain and path attribution"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """`pkgs recent`: window filter, ordering, absolute times."""
@@ -3735,7 +3735,7 @@ git commit -m "feat(pkgs): recent command"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Snapshots: naming, baseline selection, diff semantics, exit 3."""
@@ -4012,7 +4012,7 @@ git commit -m "feat(pkgs): snapshot and diff commands"
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """`pkgs cmd`, main() routing, exit codes, --smoke."""

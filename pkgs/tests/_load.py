@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = ["pytest"]
 # ///
 """Load ../pkgs.py by path so tests can `from _load import pkgs`.

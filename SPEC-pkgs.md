@@ -102,8 +102,9 @@ Measured on the target box, 23 September 2026. Adapters are written against thes
 
 ## 5. Command-line interface
 
-Single executable `pkgs`. One PEP 723 script, stdlib only, `requires-python = ">=3.11"`
-(needs `tomllib`). Installed by symlinking `~/dev/personal/pkgs/pkgs/pkgs.py` to
+Single executable `pkgs`. One PEP 723 script, stdlib only, `requires-python = ">=3.14"`
+(`tomllib` needs 3.11; coloured `--help` needs argparse's colour support, new in 3.14; uv
+fetches 3.14 if the machine lacks it). Installed by symlinking `~/dev/personal/pkgs/pkgs/pkgs.py` to
 `~/.local/bin/pkgs`; it then appears in its own `loose` listing pointing at the dev tree,
 which is correct.
 
