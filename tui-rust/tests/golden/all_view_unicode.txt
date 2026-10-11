@@ -1,0 +1,30 @@
+ pkgs-tui · all                                                           cached 21h ago · 499 pkgs
+ / filter (fuzzy on name and bins)
+ SOURCES ────────┐──────────────────────────────────────────────────────────────────────────────────
+[x] apt      351 │NAME                   VERSION      SOURCE    INSTALLED      PATH
+[x] snap      26 │…ocol/claude-agent-acp 0.42.0       npm       3mo ago        …l/claude-agent-acp
+[x] flatpak    5 │@kilocode/cli          7.3.54       npm       2mo ago        …ules/@kilocode/cli
+[x] brew       4 │…chner/pi-coding-agent 0.70.0       npm       5mo ago        …er/pi-coding-agent
+[x] cargo     15 │…crosoft/inshellisense 0.0.1        npm       2mo ago        …soft/inshellisense
+[x] uv         6 │@ollama/pi-web-search  0.0.5        npm       5mo ago        …lama/pi-web-search
+[x] npm       18 │…tries/claude-code-acp 0.16.2       npm       3mo ago        …es/claude-code-acp
+[x] pnpm       0 │ack                    3.7.0-1      apt       1y ago         /usr/bin/ack
+[x] go         0 │adb                    1:34.0.4-1bu apt       1y ago         /usr/bin/adb
+[x] pipx       – │adduser                3.137ubuntu1 apt       1y ago         /usr/sbin/adduser
+[x] webi      10 │agent                               loose     7mo ago        ~/.local/bin/agent
+[x] loose     64 │agentwatch-tui         0.1.0        cargo     3mo ago        …rgo/bin/agentwatch
+                 │aider-chat             0.86.1       uv        1y ago         ~/.local/bin/aider
+                 │aider-install                       loose     1y ago         …/bin/aider-install
+                 │apparmor               4.0.1really4 apt       1mo ago        …in/apparmor_parser
+                 │apt                    2.8.3        apt       1y ago         /usr/bin/apt
+                 │ DETAILS ─────────────────────────────────────────────────────────────────────────
+                 │@agentclientprotocol/claude-agent-acp 0.42.0 · npm · user · requested
+                 │installed 09 Jun 2026 09:47 (…lientprotocol/claude-agent-acp/package.json)
+                 │path …node_modules/@agentclientprotocol/claude-agent-acp  bins  claude-agent-acp
+                 │origin npm
+                 │remove  npm rm -g @agentclientprotocol/claude-agent-acp  [x]
+                 │upgrade npm i -g @agentclientprotocol/claude-agent-acp@latest  [u]
+                 │info    npm view @agentclientprotocol/claude-agent-acp  [i]
+                 │root    /home/wsl/.local/opt/node-v24.11.1/lib/node_modules
+                 │
+ 1 of 499 · sort name · all  ?:help  x u i:copy  n:recent  d:diff  q:quit

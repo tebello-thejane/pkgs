@@ -1,0 +1,30 @@
+ pkgs-tui · dups · 2 commands                                               cached 21h ago · 4 pkgs
+ / filter (fuzzy on name and bins)
+ SOURCES ────────┐──────────────────────────────────────────────────────────────────────────────────
+[x] apt      351 │COMMAND                STATE        SOURCE    VERSION        PATH
+[x] snap      26 │zoxide ->              runs         loose     -              /lo/zoxide
+[x] flatpak    5 │                       shadowed     cargo     0.9.9          /ca/zoxide
+[x] brew       4 │fzf                    runs         loose     -              /lo/fzf
+[x] cargo     15 │                       off-path     -         0.71           /off/fzf
+[x] uv         6 │
+[x] npm       18 │
+[x] pnpm       0 │
+[x] go         0 │
+[x] pipx       - │
+[x] webi      10 │
+[x] loose     64 │
+                 │
+                 │
+                 │
+                 │
+                 │ DETAILS ─────────────────────────────────────────────────────────────────────────
+                 │nothing selected
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+                 │
+ 0 of 4 · sort name · dups · 2 commands  ?:help  x u i:copy  n:recent  d:diff  q:quit

@@ -1,0 +1,32 @@
+[package]
+name = "pkgs-tui"
+version = "0.1.0"
+edition = "2024"
+description = "Terminal browser over the pkgs inventory (SPEC-tui.md)"
+
+[lib]
+name = "pkgs_tui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pkgs-tui"
+path = "src/main.rs"
+
+[features]
+default = []
+nucleo = ["dep:nucleo-matcher"]
+
+[dependencies]
+ratatui = "0.30"
+crossterm = "0.29"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+dirs = "6"
+thiserror = "2"
+chrono = "0.4"
+nucleo-matcher = { version = "0.3", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,5 +1,32 @@
 # pkgs-tui (Rust / ratatui) Implementation Plan
 
+> **Status, 7 October 2026:** implemented in this crate. The plan text below was
+> written against the pre-duplicates SPEC-tui (identity `(source, name)`, cache
+> read from `last.json` directly, no dups view); the code follows the current
+> spec instead, so these parts differ from the steps as written:
+>
+> - Row identity is `(source, instance_id)` read from the record's field, with a
+>   transitional derivation fallback in `model::derive_instance_id` until pkgs
+>   emits the field everywhere (SPEC-pkgs §6.2; review F03) and fixtures are
+>   recaptured.
+> - The cache comes from a `pkgs list --cached --json` child (`pkgs::run_cached`),
+>   never a direct file read; the badge ages from the envelope's `generated_at`.
+> - The dups view (`D`, `--view dups`) and the `duplicates` object ride on the
+>   envelope and `end` event (SPEC-pkgs §6.6, §5.8).
+> - `diff`/`snapshot` pass `--cached | --run ID` when the stream supplied a
+>   `run_id`, and nothing for pkgs that predates it (`pkgs::Observation::Legacy`).
+> - Unknown JSONL event kinds are ignored (SPEC-pkgs §6.5; review F02), and the
+>   stderr pipe is drained concurrently into a bounded tail (review R07).
+> - Usage errors exit 1 (clap's default 2 overridden; SPEC-tui §9).
+> - The fake `pkgs` has gained no new knobs: fixtures are selected via child env
+>   from the tests (SPEC-tui §11's owner is the tui-python plan).
+>
+> Deviations in tests: the plan's `glow` examples do not exist in the recaptured
+> `envelope-full.json`; tests use `btop`/`fzf` and compute expectations from the
+> record itself. The ASCII truncate_left expectation in Task 2 was miscounted in
+> the plan and corrected to `.../ekphos` (10 cols: 3 ellipsis + 7 tail).
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A ratatui terminal browser over the `pkgs` inventory that implements every requirement of `SPEC-tui.md` §4–§10: cache-first load, live `pkgs --jsonl` streaming, fuzzy filter, source checkboxes, four views, clipboard-only actions, persisted sort state.
@@ -47,12 +74,12 @@
 - Consumes: `~/dev/personal/pkgs/tui-fixtures/envelope-full.json`, `jsonl-full.txt`, `jsonl-adapter-error.txt`, `start-schema-2.txt`, `diff-full.json`, `envelope-empty.json`, `bin/pkgs` (fake replayer, honours `PKGS_FAKE_FIXTURE`). Shapes per SPEC-pkgs §6.1–§6.5.
 - Produces: `model::{Package, Commands, Source, Envelope, JsonlEvent, DiffEnvelope, DiffChanged, SnapshotResult, Key}`, `Package::key() -> Key`, `common::fixture(name) -> PathBuf`, `common::fixture_text(name) -> String`.
 
-- [ ] **Step 1: Confirm the fixtures exist (read-only)**
+- [x] **Step 1: Confirm the fixtures exist (read-only)**
 
 Run: `ls ~/dev/personal/pkgs/tui-fixtures/ ~/dev/personal/pkgs/tui-fixtures/bin/`
 Expected: the six fixture files and `bin/pkgs`. If absent, stop: the Python TUI plan's Task 1 creates them; do not create them here.
 
-- [ ] **Step 2: Write `Cargo.toml`**
+- [x] **Step 2: Write `Cargo.toml`**
 
 ```toml
 [package]
@@ -85,7 +112,7 @@ nucleo-matcher = { version = "0.3", optional = true }
 tempfile = "3"
 ```
 
-- [ ] **Step 3: Write the stub `main.rs` so the crate compiles**
+- [x] **Step 3: Write the stub `main.rs` so the crate compiles**
 
 ```rust
 mod model;
@@ -95,7 +122,7 @@ fn main() {
 }
 ```
 
-- [ ] **Step 4: Write the failing deserialisation tests in `src/model.rs`**
+- [x] **Step 4: Write the failing deserialisation tests in `src/model.rs`**
 
 ```rust
 //! Serde types for the pkgs JSON contract (SPEC-pkgs.md §6, schema 1).
@@ -275,12 +302,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 5: Run the tests to verify they fail to compile or fail**
+- [x] **Step 5: Run the tests to verify they fail to compile or fail**
 
 Run: `cd ~/dev/personal/pkgs/tui-rust && cargo test model 2>&1 | tail -20`
 Expected: compile succeeds (types are defined in the same step) and all five tests PASS. If `deserialises_full_envelope` fails on a missing field, the fixture shape and SPEC-pkgs §6.2 disagree: fix the fixture owner's plan, not this type.
 
-- [ ] **Step 6: Write the shared integration-test helper**
+- [x] **Step 6: Write the shared integration-test helper**
 
 ```rust
 // tests/common/mod.rs
@@ -304,12 +331,12 @@ pub fn fake_pkgs() -> PathBuf {
 }
 ```
 
-- [ ] **Step 7: Run everything**
+- [x] **Step 7: Run everything**
 
 Run: `cargo test 2>&1 | tail -5`
 Expected: `test result: ok. 5 passed`.
 
-- [ ] **Step 8: Commit (on go-ahead)**
+- [x] **Step 8: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/Cargo.toml tui-rust/src tui-rust/tests
@@ -327,7 +354,7 @@ git commit -m "feat(tui-rust): scaffold crate and pkgs schema 1 model types"
 **Interfaces:**
 - Produces: `timefmt::parse_iso(&str) -> Option<DateTime<Utc>>`, `timefmt::relative(Option<&str>, now: DateTime<Utc>) -> String` (`5h ago`, `6d ago`, `2y ago`, `–`), `timefmt::absolute_local(&str) -> String` (`23 Sep 2026 10:44`), `timefmt::abbreviate_home(&str, home: &Path) -> String`, `timefmt::truncate_left(&str, width: usize, ascii: bool) -> String`.
 
-- [ ] **Step 1: Write the failing table-driven tests**
+- [x] **Step 1: Write the failing table-driven tests**
 
 ```rust
 // src/timefmt.rs
@@ -406,12 +433,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test timefmt 2>&1 | grep -E "panicked|test result"`
 Expected: panics with `not yet implemented`, `test result: FAILED`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 pub fn relative(iso: Option<&str>, now: DateTime<Utc>) -> String {
@@ -466,12 +493,12 @@ pub fn truncate_left(s: &str, width: usize, ascii: bool) -> String {
 }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test timefmt 2>&1 | grep "test result"`
 Expected: `test result: ok. 4 passed`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/timefmt.rs tui-rust/src/main.rs
@@ -490,7 +517,7 @@ git commit -m "feat(tui-rust): relative time, home abbreviation and left truncat
 - Consumes: `model::Package`.
 - Produces: `filter::Tier` (`Exact < Prefix < Substring < Subsequence`, lower is better), `filter::match_tier(query: &str, candidate: &str) -> Option<Tier>`, `filter::rank(query: &str, pkg: &Package) -> Option<Tier>` (best over `name` and each `bins[]`), `filter::subsequence_score(query, candidate) -> Option<u32>` (hand-written; nucleo behind feature).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
 // src/filter.rs
@@ -568,12 +595,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test filter 2>&1 | grep -E "panicked|test result"`
 Expected: `not yet implemented`, FAILED.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 pub fn match_tier(query: &str, candidate: &str) -> Option<Tier> {
@@ -631,12 +658,12 @@ pub fn nucleo_score(query: &str, candidate: &str) -> Option<u32> {
 }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test filter 2>&1 | grep "test result"`
 Expected: `ok. 3 passed`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/filter.rs tui-rust/src/main.rs
@@ -655,7 +682,7 @@ git commit -m "feat(tui-rust): tiered fuzzy matcher over name and bins"
 - Consumes: `model::Package`, `timefmt::parse_iso`.
 - Produces: `sort::SortKey { Name, Installed, Source, Version }` with `SortKey::next(self) -> SortKey`, `SortKey::label(self) -> &'static str`, `SortKey::from_str`, `sort::compare(key, &Package, &Package) -> Ordering`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
 // src/sort.rs
@@ -754,12 +781,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test sort:: 2>&1 | grep -E "panicked|test result"`
 Expected: FAILED on `not yet implemented`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 impl SortKey {
@@ -824,12 +851,12 @@ pub fn compare(key: SortKey, a: &Package, b: &Package) -> Ordering {
 }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test sort:: 2>&1 | grep "test result"`
 Expected: `ok. 4 passed`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/sort.rs tui-rust/src/main.rs
@@ -847,7 +874,7 @@ git commit -m "feat(tui-rust): sort key cycle and comparators with nulls last"
 **Interfaces:**
 - Produces: `trait Clipboard { fn copy(&mut self, text: &str) -> Result<(), String>; fn name(&self) -> &'static str; }`, `clipboard::Backend { Clip, Wl, X, Osc52 }` with `FromStr` (`clip|wl|x|osc52`), `clipboard::Env { wsl_interop: bool, wayland_display: bool, display: bool, has: fn(&str)->bool }`, `clipboard::choose(&Env) -> Backend` (order SPEC-tui §8), `clipboard::open(Backend) -> Box<dyn Clipboard>`, `clipboard::Recording` (test double with `pub copied: Vec<String>`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
 // src/clipboard.rs
@@ -962,12 +989,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test clipboard 2>&1 | grep -E "error|panicked|test result" | head`
 Expected: compile error, `Osc52` not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 const CLIP_EXE: &str = "/mnt/c/Windows/System32/clip.exe";
@@ -1070,12 +1097,12 @@ pub fn open(backend: Backend) -> Box<dyn Clipboard> {
 }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test clipboard 2>&1 | grep "test result"`
 Expected: `ok. 4 passed`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/clipboard.rs tui-rust/src/main.rs
@@ -1094,7 +1121,7 @@ git commit -m "feat(tui-rust): clipboard backends in spec order with recording d
 - Consumes: `sort::SortKey`.
 - Produces: `state::RecentWindow { H1, H24, D7, D30, All }` with `next()`, `label()`, `seconds() -> Option<i64>`, `FromStr` (`1h|24h|7d|30d|all`); `state::State { sort_all, sort_recent, sort_diff: SortKey, sidebar_visible: bool, recent_window: RecentWindow }` with `Default`, `State::path() -> Option<PathBuf>` (`$XDG_STATE_HOME/pkgs-tui/state.toml`, default `~/.local/state/…`), `State::load(&Path) -> State` (corrupt or missing → default), `State::save(&self, &Path) -> std::io::Result<()>`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```rust
 // src/state.rs
@@ -1216,12 +1243,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test state 2>&1 | grep -E "panicked|test result"`
 Expected: FAILED on `not yet implemented`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 ```rust
 impl RecentWindow {
@@ -1293,12 +1320,12 @@ impl State {
 }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test state 2>&1 | grep "test result"`
 Expected: `ok. 4 passed`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/state.rs tui-rust/src/main.rs
@@ -1328,7 +1355,7 @@ git commit -m "feat(tui-rust): persisted sort, sidebar and recent-window state"
   pub fn run_snapshot(bin: &Path) -> Result<SnapshotResult, PkgsError>
   ```
 
-- [ ] **Step 1: Write the failing integration tests**
+- [x] **Step 1: Write the failing integration tests**
 
 ```rust
 // tests/pkgs_process.rs
@@ -1461,12 +1488,12 @@ pub mod timefmt;
 
 Then `src/main.rs` drops its `mod` lines and uses `pkgs_tui::…` paths. (Tasks 8–10 add `app` and `ui` to `lib.rs`.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test --test pkgs_process 2>&1 | grep -E "^error|test result" | head`
 Expected: compile error, `pkgs` module missing.
 
-- [ ] **Step 3: Implement `src/pkgs.rs`**
+- [x] **Step 3: Implement `src/pkgs.rs`**
 
 ```rust
 //! The only place that talks to the `pkgs` executable (SPEC-tui §4).
@@ -1626,12 +1653,12 @@ pub fn run_snapshot(bin: &Path) -> Result<SnapshotResult, PkgsError> {
 }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test --test pkgs_process 2>&1 | grep "test result"`
 Expected: `ok. 8 passed`. If `schema_2_start_is_reported_and_stream_stops` hangs, the fake replayer ignores SIGKILL while sleeping: the fixture has one line, so it should not; check `PKGS_FAKE_FIXTURE` is exported to the child (it is inherited).
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/Cargo.toml tui-rust/src/lib.rs tui-rust/src/main.rs tui-rust/src/pkgs.rs tui-rust/tests
@@ -1672,7 +1699,7 @@ git commit -m "feat(tui-rust): pkgs process layer with streaming events, cache, 
   }
   ```
 
-- [ ] **Step 1: Write the failing unit tests (no rendering)**
+- [x] **Step 1: Write the failing unit tests (no rendering)**
 
 ```rust
 // src/app.rs — tests module appended at the bottom; the struct is in Step 3.
@@ -1846,12 +1873,12 @@ impl App {
 
 (`copied_log: Vec<String>` is a real field appended on every successful copy; it also feeds the help view's "last copied" line, so it is not test-only.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test app:: 2>&1 | grep -E "^error" | head -3`
 Expected: compile error, `App` not defined.
 
-- [ ] **Step 3: Implement the core of `src/app.rs`**
+- [x] **Step 3: Implement the core of `src/app.rs`**
 
 ```rust
 //! Pure state machine for the TUI (SPEC-tui §4, §6–§8). No terminal I/O.
@@ -2270,12 +2297,12 @@ impl App {
 }
 ```
 
-- [ ] **Step 4: Run the tests other than the copy test**
+- [x] **Step 4: Run the tests other than the copy test**
 
 Run: `cargo test app:: -- --skip selection_identity 2>&1 | grep "test result"`
 Expected: `ok. 9 passed; 0 failed; 1 filtered out`. (`selection_identity_is_source_and_name` passes in Task 11 when `copy_command` is real.)
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/app.rs tui-rust/src/lib.rs
@@ -2293,7 +2320,7 @@ git commit -m "feat(tui-rust): app state machine with streaming merge, filter, s
 - Consumes: `pkgs::run_diff`, `pkgs::run_snapshot` (called from `main` on request flags; the app only exposes results).
 - Produces: `App::set_diff(Result<DiffEnvelope, PkgsError>)`, `App::set_snapshot_result(Result<SnapshotResult, PkgsError>)`, `App::view_label(&self) -> String` (`all`, `recent · 24h`, `diff`, `help`), `App::help_lines(&self) -> Vec<String>`.
 
-- [ ] **Step 1: Write the failing tests (append to the tests module)**
+- [x] **Step 1: Write the failing tests (append to the tests module)**
 
 ```rust
     #[test]
@@ -2357,12 +2384,12 @@ git commit -m "feat(tui-rust): app state machine with streaming merge, filter, s
     }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test app::tests::recent app::tests::diff_view app::tests::w_prompts app::tests::help 2>&1 | grep -E "^error" | head -3`
 Expected: compile errors for `view_label`, `set_diff`, `set_snapshot_result`, `help_lines`.
 
-- [ ] **Step 3: Implement (add to `impl App`)**
+- [x] **Step 3: Implement (add to `impl App`)**
 
 ```rust
     pub fn view_label(&self) -> String {
@@ -2417,12 +2444,12 @@ Expected: compile errors for `view_label`, `set_diff`, `set_snapshot_result`, `h
     }
 ```
 
-- [ ] **Step 4: Run to verify pass**
+- [x] **Step 4: Run to verify pass**
 
 Run: `cargo test app:: -- --skip selection_identity 2>&1 | grep "test result"`
 Expected: `ok. 13 passed; 0 failed; 1 filtered out`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/app.rs
@@ -2442,7 +2469,7 @@ git commit -m "feat(tui-rust): recent window, diff loading, snapshot confirm and
 - Consumes: `App`, `timefmt`, `Row`.
 - Produces: `ui::render(app: &App, frame: &mut Frame)`, `ui::render_no_pkgs(frame: &mut Frame, hint: &str)`, `ui::Glyphs::for_ascii(bool)` (`…`/`...`, `✓ ✗ ○ –` vs `ok x . -`), `ui::buffer_to_string(&Buffer) -> String` (test helper, `pub`).
 
-- [ ] **Step 1: Write the failing render tests**
+- [x] **Step 1: Write the failing render tests**
 
 ```rust
 // tests/render.rs
@@ -2541,12 +2568,12 @@ fn no_pkgs_screen_matches_golden() {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test --test render 2>&1 | grep -E "^error" | head -3`
 Expected: compile error, `ui` module missing.
 
-- [ ] **Step 3: Implement `src/ui.rs`**
+- [x] **Step 3: Implement `src/ui.rs`**
 
 ```rust
 //! Rendering only (SPEC-tui §5). Every function takes `&App` and draws.
@@ -2841,7 +2868,7 @@ pub fn buffer_to_string(buf: &Buffer) -> String {
 }
 ```
 
-- [ ] **Step 4: Generate goldens once, inspect, then run for real**
+- [x] **Step 4: Generate goldens once, inspect, then run for real**
 
 Run: `UPDATE_GOLDEN=1 cargo test --test render 2>&1 | grep "test result"; cat tests/golden/all_view.txt`
 Expected: `ok. 7 passed`; the printed golden shows the header with `cached`, a `SOURCES` column with `[x]` rows, the five-column table with `ekphos`, and a `DETAILS` block. Read it; if a column is misaligned fix `render_table` widths, delete the golden, regenerate.
@@ -2849,7 +2876,7 @@ Expected: `ok. 7 passed`; the printed golden shows the header with `cached`, a `
 Run: `cargo test --test render 2>&1 | grep "test result"`
 Expected: `ok. 7 passed` without `UPDATE_GOLDEN`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/ui.rs tui-rust/src/lib.rs tui-rust/tests/render.rs tui-rust/tests/golden
@@ -2867,7 +2894,7 @@ git commit -m "feat(tui-rust): render header, filter, sidebar, table, details, s
 **Interfaces:**
 - Produces: `App::copy_command(&mut self, what: &str, pick: impl Fn(&Package) -> Option<String>)`: copies through `self.clipboard`, appends to `copied_log`, toasts `copied: <text>` or `no <what> command for <name> (<source>)`; on clipboard error toasts `clipboard <name> failed: <err>`.
 
-- [ ] **Step 1: Write the failing tests (append)**
+- [x] **Step 1: Write the failing tests (append)**
 
 ```rust
     #[test]
@@ -2923,12 +2950,12 @@ git commit -m "feat(tui-rust): render header, filter, sidebar, table, details, s
     }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test app::tests::copy_keys 2>&1 | grep -E "panicked|test result"`
 Expected: panics `not yet implemented: Task 11`.
 
-- [ ] **Step 3: Implement (replace the stub)**
+- [x] **Step 3: Implement (replace the stub)**
 
 ```rust
     fn copy_command(&mut self, what: &str, pick: impl Fn(&Package) -> Option<String>) {
@@ -2951,12 +2978,12 @@ Expected: panics `not yet implemented: Task 11`.
     }
 ```
 
-- [ ] **Step 4: Run every app test including the one skipped since Task 8**
+- [x] **Step 4: Run every app test including the one skipped since Task 8**
 
 Run: `cargo test app:: 2>&1 | grep "test result"`
 Expected: `ok. 18 passed`.
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/app.rs
@@ -2975,7 +3002,7 @@ git commit -m "feat(tui-rust): clipboard copy actions with toasts"
 - Consumes: everything.
 - Produces: the `pkgs-tui` binary with flags per SPEC-tui §9: `--pkgs-bin PATH`, `--clipboard clip|wl|x|osc52`, `--no-cache`, `--source S[,S…]`, `--view all|recent|diff`, `--since 1h|24h|7d|30d`, `--ascii`, `[QUERY]`, `--version`. Exit 0 quit, 1 usage (clap), 4 pkgs not found.
 
-- [ ] **Step 1: Write the failing CLI tests**
+- [x] **Step 1: Write the failing CLI tests**
 
 ```rust
 // tests/cli.rs
@@ -3020,12 +3047,12 @@ fn missing_pkgs_exits_four_when_not_a_tty() {
 }
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cargo test --test cli 2>&1 | grep -E "test result|panicked" | head`
 Expected: FAILED (`--version` prints nothing useful from the stub; `--bogus` exits 0).
 
-- [ ] **Step 3: Implement `src/main.rs`**
+- [x] **Step 3: Implement `src/main.rs`**
 
 ```rust
 use clap::Parser;
@@ -3197,17 +3224,17 @@ Remove the unused `sort_all_default_applied` lines if clippy objects; they exist
 // delete: let mut sort_all_default_applied = false;  and the `if !sort_all_default_applied {…}` line, and `use pkgs_tui::sort::SortKey;`
 ```
 
-- [ ] **Step 4: Run to verify pass, then clippy**
+- [x] **Step 4: Run to verify pass, then clippy**
 
 Run: `cargo test --test cli 2>&1 | grep "test result"; cargo clippy --all-targets 2>&1 | grep -E "^(warning|error)" | head`
 Expected: `ok. 4 passed`; clippy prints nothing.
 
-- [ ] **Step 5: Smoke-run against the fake pkgs in a real terminal**
+- [x] **Step 5: Smoke-run against the fake pkgs in a real terminal**
 
 Run: `PKGS_FAKE_FIXTURE=jsonl-full.txt cargo run -- --pkgs-bin ../tui-fixtures/bin/pkgs --no-cache`
 Expected: the table fills as sources arrive; `/ekp` narrows to ekphos; `x` shows `copied: cargo uninstall ekphos` and the text is on the Windows clipboard (paste into any Windows app to confirm); `q` exits 0 (`echo $?`).
 
-- [ ] **Step 6: Commit (on go-ahead)**
+- [x] **Step 6: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/src/main.rs tui-rust/tests/cli.rs
@@ -3224,7 +3251,7 @@ git commit -m "feat(tui-rust): clap CLI, event loop and exit codes"
 **Interfaces:**
 - Consumes: `App`, `pkgs::spawn_jsonl`, `ui::render`, fake pkgs.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```rust
 // tests/e2e.rs
@@ -3295,17 +3322,17 @@ fn schema_mismatch_keeps_cache_and_reports() {
 }
 ```
 
-- [ ] **Step 2: Run**
+- [x] **Step 2: Run**
 
 Run: `cargo test --test e2e 2>&1 | grep -E "test result|panicked"`
 Expected: `ok. 3 passed`. A failure here is a real integration bug; fix it in the module the assertion names, not in the test.
 
-- [ ] **Step 3: Whole suite and clippy**
+- [x] **Step 3: Whole suite and clippy**
 
 Run: `cargo test 2>&1 | grep "test result"; cargo clippy --all-targets -- -D warnings 2>&1 | tail -2`
 Expected: every `test result: ok`; clippy `Finished` with no warnings.
 
-- [ ] **Step 4: Commit (on go-ahead)**
+- [x] **Step 4: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/tests/e2e.rs
@@ -3320,22 +3347,22 @@ git commit -m "test(tui-rust): end-to-end stream, adapter error and schema misma
 - Create: `tui-rust/README.md`
 - Create: `tui-rust/.gitignore`
 
-- [ ] **Step 1: Build release**
+- [x] **Step 1: Build release**
 
 Run: `cd ~/dev/personal/pkgs/tui-rust && cargo build --release 2>&1 | tail -1 && ls -la target/release/pkgs-tui`
 Expected: `Finished release`, binary present.
 
-- [ ] **Step 2: Install symlink (not `pkgs-tui`)**
+- [x] **Step 2: Install symlink (not `pkgs-tui`)**
 
 Run: `ln -sfn ~/dev/personal/pkgs/tui-rust/target/release/pkgs-tui ~/.local/bin/pkgs-tui-rs && ls -la ~/.local/bin/pkgs-tui-rs && pkgs-tui-rs --version`
 Expected: symlink to `target/release/pkgs-tui`; prints `pkgs-tui 0.1.0`. Do not create `~/.local/bin/pkgs-tui`.
 
-- [ ] **Step 3: Run against the real pkgs**
+- [x] **Step 3: Run against the real pkgs**
 
 Run: `pkgs-tui-rs`
 Expected (with `pkgs` installed from the pkgs plan): cached inventory paints instantly if `~/.cache/pkgs/last.json` exists, sources go from pending to done within about two seconds, `n` shows today's installs (ekphos near the top on this box), `x` puts the manager's remove command on the Windows clipboard. Also `pkgs --json` then `pkgs-tui-rs` should show `pkgs-tui-rs` itself in `loose` with origin pointing at `target/release`.
 
-- [ ] **Step 4: Write `.gitignore` and README**
+- [x] **Step 4: Write `.gitignore` and README**
 
 ```
 # tui-rust/.gitignore
@@ -3357,7 +3384,7 @@ Fake pkgs for tests: `../tui-fixtures/bin/pkgs`, driven by `PKGS_FAKE_FIXTURE`.
 The TUI copies manager commands to the clipboard. It never runs them.
 ```
 
-- [ ] **Step 5: Commit (on go-ahead)**
+- [x] **Step 5: Commit (on go-ahead)**
 
 ```bash
 cd ~/dev/personal/pkgs && git add tui-rust/README.md tui-rust/.gitignore
