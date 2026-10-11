@@ -8,6 +8,5 @@ __pycache__/
 # uv scratch
 .venv/
 
-*local*
 *.local
-
+*.local.*
