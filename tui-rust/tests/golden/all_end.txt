@@ -1,0 +1,30 @@
+ pkgs   All 499   Recent 7d 33   Diff   Dups                                                               ● live 18:21
+ / filter by name or command                                                                               499 packages
+╭ Sources ─────────────╮╭ Packages ─────────────────────────────────────────────────────────────────────── sort name ▲ ╮
+│ 1 ● apt       351    ││  NAME ▲                              VERSION           SOURCE    INSTALLED    PATH           │
+│ 2 ● snap       26    ││  x11-utils                           7.7+6build2       apt       1y ago       …r/bin/appres ││
+│ 3 ● flatpak     5    ││  xclip                               0.13-3            apt       1y ago       …sr/bin/xclip ││
+│ 4 ● brew        4    ││  xfonts-cyrillic                     1:1.0.5+nmu1      apt       1y ago       –             ││
+│ 5 ● cargo      15    ││  xfonts-scalable                     1:1.0.3-1.3       apt       1y ago       –             ││
+│ 6 ● uv          6    ││  xmlstarlet                          1.6.1+pkg-47d2    snap      1y ago       …n/xmlstarlet ││
+│ 7 ● npm        18    ││  xvfb                                2:21.1.12-1ubun…  apt       58d ago      /usr/bin/Xvfb ││
+│ 8 ● pnpm        0    ││  yq                                  4.52.2            webi      7mo ago      …local/bin/yq ││
+│ 9 ● go          0    ││  zed                                 –                 loose     49d ago      …ocal/bin/zed ││
+│ 0 ● pipx        –    ││  zip                                 3.0-13ubuntu0.2   apt       1y ago       /usr/bin/zip  ││
+│   ● webi       10    ││  zlib1g                              1:1.3.dfsg-3.1u…  apt       17d ago      –             ││
+│   ● loose      64    ││  zoxide                              0.9.9             cargo     3mo ago      …o/bin/zoxide ││
+│                      ││▌ zsh                                 5.9-6ubuntu2      apt       1y ago       /bin/zsh      ┃│
+│                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+│                      │╭ Details ─────────────────────────────────────────────────────────────────────────────────────╮
+│                      ││ zsh 5.9-6ubuntu2 · apt · system · requested                                                  │
+│                      ││ installed   23 May 2025 17:42 · 1y ago  (mtime:/var/lib/dpkg/info/zsh.list)                  │
+│                      ││ path        /bin/zsh                                                                         │
+│                      ││ bins        zsh, zsh5, rzsh                                                                  │
+│                      ││  x  remove  sudo apt remove zsh                                                              │
+│                      ││  u  upgrade sudo apt install --only-upgrade zsh                                              │
+│                      ││  i  info    apt show zsh                                                                     │
+│                      ││ extra       arch: amd64                                                                      │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ 499 of 499 · sort name · all             ?  help   /  filter   x  remove   u  upgrade   n  recent   d  diff   s  sort

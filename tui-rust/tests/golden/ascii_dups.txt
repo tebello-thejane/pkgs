@@ -1,0 +1,30 @@
+ pkgs   All 9   Recent 7d 2   Diff   Dups 4                                                                * live 15:40
+ / filter by name or command                                                                                   8 copies
++ Sources -------------++ Dups | 4 commands ----------------------------------------------------------- sort command ^ +
+| 1 [x] apt       3    ||  COMMAND  STATE       SOURCE  VERSION    PATH                                                |
+| 2 [x] snap      1    ||> fzf      * runs      loose   -          ~/.local/bin/fzf                                    |
+| 3 [x] brew      1    ||           ~ shadowed  brew    0.74.4     /home/linuxbrew/.linuxbrew/bin/fzf                  |
+| 4 [x] cargo     2    ||  glow     * runs      snap    2.1.0      /snap/bin/glow                                      |
+| 5 [x] pipx      -    ||           ~ off-path  -       -          /opt/glow/bin/glow                                  |
+| 6 [x] loose     2    ||  stack    * runs      -       -          ~/.local/bin/stack                                  |
+|                      ||           ~ shadowed  apt     2.9.3.1-1  /usr/bin/stack                                      |
+|                      ||  zoxide   * runs      loose   -          ~/.local/bin/zoxide                                 |
+|                      ||           ~ shadowed  cargo   0.9.9      ~/.cargo/bin/zoxide                                 |
+|                      ||                                                                                              |
+|                      ||                                                                                              |
+|                      ||                                                                                              |
+|                      ||                                                                                              |
+|                      |+----------------------------------------------------------------------------------------------+
+|                      |+ Details -------------------------------------------------------------------------------------+
+|                      || fzf - | loose | user | requested                                                             |
+|                      || installed   2 Mar 2025 12:00 | 1y ago  (mtime:~/.local/bin/fzf)                              |
+|                      || path        ~/.local/bin/fzf                                                                 |
+|                      || bins        fzf                                                                              |
+|                      ||  x  remove  rm -- '/home/wsl/.local/bin/fzf'                                                 |
+|                      ||  u  upgrade -                                                                                |
+|                      ||  i  info    file '/home/wsl/.local/bin/fzf'                                                  |
+|                      || ~ fzf runs ~/.local/bin/fzf (loose)                                                          |
+|                      ||   also brew 0.74.4 /home/linuxbrew/.linuxbrew/bin/fzf, shadowed                              |
+|                      || extra       kind: elf                                                                        |
++----------------------++----------------------------------------------------------------------------------------------+
+ 1 of 8 | sort command | dups           ?  help   /  filter   x  remove   u  upgrade   n  recent   d  diff   D  dups 4

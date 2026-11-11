@@ -1,0 +1,30 @@
+ pkgs   All 9   Recent 7d 2   Diff   Dups 4                                                                ● live 15:40
+ / filter by name or command                                                                                   8 copies
+╭ Sources ─────────────╮╭ Dups · 4 commands ─────────────────────────────────────────────────────────── sort command ▲ ╮
+│ 1 ● apt         3    ││  COMMAND  STATE       SOURCE  VERSION    PATH                                                │
+│ 2 ● snap        1    ││  fzf      ◆ runs      loose   –          ~/.local/bin/fzf                                    │
+│ 3 ● brew        1    ││           ◇ shadowed  brew    0.74.4     /home/linuxbrew/.linuxbrew/bin/fzf                  │
+│ 4 ● cargo       2    ││  glow     ◆ runs      snap    2.1.0      /snap/bin/glow                                      │
+│ 5 ● pipx        –    ││           ◇ off-path  –       –          /opt/glow/bin/glow                                  │
+│ 6 ● loose       2    ││  stack    ◆ runs      –       –          ~/.local/bin/stack                                  │
+│                      ││           ◇ shadowed  apt     2.9.3.1-1  /usr/bin/stack                                      │
+│                      ││  zoxide   ◆ runs      loose   –          ~/.local/bin/zoxide                                 │
+│                      ││▌          ◇ shadowed  cargo   0.9.9      ~/.cargo/bin/zoxide                                 │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+│                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+│                      │╭ Details ─────────────────────────────────────────────────────────────────────────────────────╮
+│                      ││ zoxide 0.9.9 · cargo · user · requested                                                      │
+│                      ││ installed   10 Jun 2026 16:19 · 3mo ago  (mtime:~/.cargo/bin/zoxide)                         │
+│                      ││ path        ~/.cargo/bin/zoxide                                                              │
+│                      ││ bins        zoxide   origin crates.io                                                        │
+│                      ││  x  remove  cargo uninstall zoxide                                                           │
+│                      ││  u  upgrade cargo install zoxide                                                             │
+│                      ││  i  info    cargo info zoxide                                                                │
+│                      ││ ◇ zoxide runs ~/.local/bin/zoxide (loose)                                                    │
+│                      ││   also cargo 0.9.9 ~/.cargo/bin/zoxide, shadowed                                             │
+│                      ││ extra       profile: release                                                                 │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ 8 of 8 · sort command · dups           ?  help   /  filter   x  remove   u  upgrade   n  recent   d  diff   D  dups 4

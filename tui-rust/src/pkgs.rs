@@ -1,369 +1,367 @@
-//! The only place that talks to the `pkgs` executable (SPEC-tui §4, §2).
-//! Every invocation names its subcommand explicitly; nothing else in the TUI
-//! reads pkgs's files (SPEC-tui §13).
+//! Running `pkgs` (SPEC-tui §4). This is the TUI's only source of data: four invocations,
+//! each naming its subcommand, none reading a pkgs file.
+//!
+//! Every function here blocks; the caller runs it on its own thread and receives
+//! [`PkgsMsg`] values.
 
-use crate::model::{DiffEnvelope, Envelope, JsonlEvent, Package, SnapshotResult, Source, SCHEMA};
+use std::ffi::{OsStr, OsString};
 use std::io::{BufRead, BufReader, Read};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc::Sender;
-use std::thread::JoinHandle;
-use thiserror::Error;
 
-#[derive(Debug, Error)]
-pub enum PkgsError {
-    #[error("pkgs not found: {0}")]
-    NotFound(String),
-    #[error("could not start pkgs: {0}")]
-    Spawn(String),
-    #[error("pkgs schema {0}, this TUI speaks {SCHEMA}")]
-    Schema(u32),
-    #[error("pkgs failed: {stderr}")]
-    Failed { code: i32, stderr: String },
-    #[error("No snapshot yet. Press w to write one.")]
-    NoSnapshot,
-    #[error("pkgs unreadable output: {0}")]
-    Parse(String),
-}
+use crate::model::{
+    Diff, Duplicates, Envelope, Package, ParseError, SnapshotResult, Source, StreamEvent,
+    parse_diff, parse_envelope, parse_event, parse_snapshot,
+};
+use crate::text::first_line;
 
-/// Which stored observation `diff`/`snapshot` act on (SPEC-tui §4 item 8,
-/// SPEC-pkgs §5.5). `Run` when the stream supplied a `run_id` (pkgs with a run
-/// store); when pkgs predates it there is no stored run and no `--cached`
-/// support on those subcommands, so [`Observation::Legacy`] passes nothing.
-#[derive(Debug, Clone, PartialEq)]
+/// Which observation `diff` and `snapshot` act on (SPEC-tui §4 item 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Observation {
-    Cached,
+    /// The live run whose `start` event carried this id: `--run ID`.
     Run(String),
-    Legacy,
+    /// The cache: `--cached`.
+    Cached,
+    /// No flag. pkgs collects again. Used only with a pkgs that predates run ids and
+    /// rejects both flags above.
+    Fresh,
 }
 
 impl Observation {
-    pub fn argv(&self) -> Vec<String> {
+    pub fn args(&self) -> Vec<String> {
         match self {
-            Observation::Cached => vec!["--cached".to_string()],
-            Observation::Run(id) => vec!["--run".to_string(), id.clone()],
-            Observation::Legacy => vec![],
+            Observation::Run(id) => vec!["--run".into(), id.clone()],
+            Observation::Cached => vec!["--cached".into()],
+            Observation::Fresh => Vec::new(),
         }
     }
 }
 
-/// One event from a `pkgs list --jsonl` stream (SPEC-pkgs §6.5, review R09).
-#[derive(Debug)]
-pub enum Event {
-    Start { sources: Vec<Source>, run_id: Option<String> },
-    Source { source: Source, packages: Vec<Package> },
-    End { exit: i32, duplicates: Option<crate::model::Duplicates> },
-    /// An unparseable line; the stream continues (the line is shown, review R09).
+#[derive(Debug, Clone, PartialEq)]
+pub enum CacheOutcome {
+    Loaded(Box<Envelope>),
+    /// Exit 3: no cache yet.
+    NoCache,
+    Schema(u64),
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum DiffOutcome {
+    Loaded(Box<Diff>),
+    /// Exit 3 naming snapshots: there is no baseline to compare with.
+    NoSnapshot(String),
+    Schema(u64),
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SnapshotOutcome {
+    Written(SnapshotResult),
+    Failed(String),
+}
+
+/// Everything the process layer reports to the app.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PkgsMsg {
+    Cache(CacheOutcome),
+    Start {
+        run: u64,
+        generated_at: Option<String>,
+        run_id: Option<String>,
+        sources: Vec<Source>,
+    },
+    Source {
+        run: u64,
+        source: Source,
+        packages: Vec<Package>,
+    },
+    End {
+        run: u64,
+        exit: i32,
+        duplicates: Option<Duplicates>,
+    },
+    StreamSchema {
+        run: u64,
+        schema: u64,
+    },
+    StreamFailed {
+        run: u64,
+        message: String,
+    },
+    Diff {
+        request: u64,
+        outcome: DiffOutcome,
+    },
+    Snapshot(SnapshotOutcome),
+}
+
+fn is_executable(path: &Path) -> bool {
+    std::fs::metadata(path)
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+fn search_path(name: &OsStr, path_var: Option<&OsStr>) -> Option<PathBuf> {
+    std::env::split_paths(path_var?)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .map(|dir| dir.join(name))
+        .find(|candidate| is_executable(candidate))
+}
+
+/// Find the pkgs executable: `--pkgs-bin`, then `PKGS_BIN`, then `pkgs` on PATH. A value
+/// with a `/` is a path and must be an executable file; a bare name is looked up on PATH.
+pub fn locate(
+    explicit: Option<&Path>,
+    env_bin: Option<&OsStr>,
+    path_var: Option<&OsStr>,
+) -> Option<PathBuf> {
+    let wanted: OsString = match (explicit, env_bin.filter(|v| !v.is_empty())) {
+        (Some(p), _) => p.as_os_str().to_owned(),
+        (None, Some(v)) => v.to_owned(),
+        (None, None) => OsString::from("pkgs"),
+    };
+    let as_path = Path::new(&wanted);
+    if as_path.components().count() > 1 {
+        is_executable(as_path).then(|| as_path.to_path_buf())
+    } else {
+        search_path(&wanted, path_var)
+    }
+}
+
+struct Output {
+    code: Option<i32>,
+    stdout: String,
+    stderr: String,
+}
+
+fn run(bin: &Path, args: &[String]) -> Result<Output, String> {
+    let out = Command::new(bin)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("{}: {e}", bin.display()))?;
+    Ok(Output {
+        code: out.status.code(),
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+    })
+}
+
+/// The line of stderr worth showing: pkgs's own `pkgs: …` line when there is one (argparse
+/// prints a usage line first), otherwise the first line, otherwise the exit code.
+fn error_line(stderr: &str, code: Option<i32>) -> String {
+    let own = stderr
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("pkgs:") || l.starts_with("pkgs "));
+    let line = own.unwrap_or_else(|| first_line(stderr));
+    if !line.is_empty() {
+        line.to_string()
+    } else {
+        match code {
+            Some(c) => format!("exit {c}"),
+            None => "killed by a signal".to_string(),
+        }
+    }
+}
+
+fn args(items: &[&str], observation: Option<&Observation>) -> Vec<String> {
+    let mut v: Vec<String> = items.iter().map(|s| s.to_string()).collect();
+    if let Some(o) = observation {
+        v.extend(o.args());
+    }
+    v
+}
+
+/// `pkgs list --cached --json`.
+pub fn read_cache(bin: &Path) -> CacheOutcome {
+    let out = match run(bin, &args(&["list", "--cached", "--json"], None)) {
+        Ok(o) => o,
+        Err(e) => return CacheOutcome::Failed(e),
+    };
+    match out.code {
+        Some(0) => match parse_envelope(&out.stdout) {
+            Ok(env) => CacheOutcome::Loaded(Box::new(env)),
+            Err(ParseError::Schema(n)) => CacheOutcome::Schema(n),
+            Err(ParseError::Malformed(m)) => CacheOutcome::Failed(format!("unreadable cache: {m}")),
+        },
+        Some(3) => CacheOutcome::NoCache,
+        code => CacheOutcome::Failed(error_line(&out.stderr, code)),
+    }
+}
+
+/// `pkgs diff --json [--run ID | --cached]`.
+pub fn diff(bin: &Path, observation: &Observation) -> DiffOutcome {
+    let out = match run(bin, &args(&["diff", "--json"], Some(observation))) {
+        Ok(o) => o,
+        Err(e) => return DiffOutcome::Failed(e),
+    };
+    match out.code {
+        // Exit 2 is "an adapter failed"; the diff itself is still printed.
+        Some(0) | Some(2) if !out.stdout.trim().is_empty() => match parse_diff(&out.stdout) {
+            Ok(d) => DiffOutcome::Loaded(Box::new(d)),
+            Err(ParseError::Schema(n)) => DiffOutcome::Schema(n),
+            Err(ParseError::Malformed(m)) => DiffOutcome::Failed(format!("unreadable diff: {m}")),
+        },
+        Some(3) => {
+            let line = error_line(&out.stderr, Some(3));
+            // Exit 3 also means "that run id is gone"; only a missing baseline is the
+            // empty state.
+            if line.to_lowercase().contains("snapshot") || out.stderr.trim().is_empty() {
+                DiffOutcome::NoSnapshot(line)
+            } else {
+                DiffOutcome::Failed(line)
+            }
+        }
+        code => DiffOutcome::Failed(error_line(&out.stderr, code)),
+    }
+}
+
+/// `pkgs snapshot --json [--run ID | --cached]`.
+pub fn snapshot(bin: &Path, observation: &Observation) -> SnapshotOutcome {
+    let out = match run(bin, &args(&["snapshot", "--json"], Some(observation))) {
+        Ok(o) => o,
+        Err(e) => return SnapshotOutcome::Failed(e),
+    };
+    match out.code {
+        Some(0) | Some(2) if !out.stdout.trim().is_empty() => match parse_snapshot(&out.stdout) {
+            Ok(s) => SnapshotOutcome::Written(s),
+            Err(ParseError::Schema(n)) => SnapshotOutcome::Failed(format!("pkgs schema {n}")),
+            Err(ParseError::Malformed(m)) => {
+                SnapshotOutcome::Failed(format!("unreadable reply: {m}"))
+            }
+        },
+        code => SnapshotOutcome::Failed(error_line(&out.stderr, code)),
+    }
+}
+
+fn clip(line: &str) -> String {
+    let short: String = line.chars().take(60).collect();
+    if short.len() < line.len() {
+        // Three dots, not an ellipsis: this text is shown under `--ascii` too.
+        format!("{short}...")
+    } else {
+        short
+    }
+}
+
+/// What one line of the `--jsonl` stream means.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Send(PkgsMsg),
+    /// A blank line, or an event kind this TUI does not know.
+    Skip,
+    Schema(u64),
     Malformed(String),
-    Schema(u32),
-    /// Stream ended without a usable `end` event: the child's exit code and
-    /// the retained stderr tail.
-    Failed { code: i32, stderr: String },
-    /// Stream ended cleanly after `end`.
-    Done,
 }
 
-/// What `main` needs to know once the reader thread finishes.
-#[derive(Debug, Clone, Default)]
-pub struct StreamResult {
-    pub run_id: Option<String>,
-    /// First ~64 KiB of the child's stderr, for failure diagnostics (review R07).
-    pub stderr_tail: String,
-}
-
-/// Decide the closing event from the child's actual exit and its `end` event.
-/// Exposed for unit tests; used by the reader thread (review R09).
-pub fn reconcile(saw_end: bool, end_exit: Option<i32>, code: i32, stderr_tail: &str) -> Event {
-    let first_err = stderr_tail.lines().last().unwrap_or("").to_string();
-    match (saw_end, end_exit) {
-        (true, Some(end)) if code == end => Event::Done,
-        (true, Some(end)) => Event::Failed { code, stderr: format!("pkgs exited {code} but its end event said {end}") },
-        // exit 2 with no end means an adapter failed before completion; the
-        // reader already has whatever stdout carried. Exit 0/9 without `end`
-        // is pkgs dying silently.
-        _ => Event::Failed { code, stderr: first_err },
+/// Interpret one line of `pkgs list --jsonl` for run `run`.
+pub fn step(run: u64, line: &str) -> Step {
+    if line.trim().is_empty() {
+        return Step::Skip;
+    }
+    match parse_event(line) {
+        Ok(StreamEvent::Start {
+            generated_at,
+            run_id,
+            sources,
+            ..
+        }) => Step::Send(PkgsMsg::Start {
+            run,
+            generated_at,
+            run_id,
+            sources,
+        }),
+        Ok(StreamEvent::Source { source, packages }) => Step::Send(PkgsMsg::Source {
+            run,
+            source,
+            packages,
+        }),
+        Ok(StreamEvent::End { exit, duplicates }) => Step::Send(PkgsMsg::End {
+            run,
+            exit,
+            duplicates,
+        }),
+        Ok(StreamEvent::Unknown) => Step::Skip,
+        Err(ParseError::Schema(schema)) => Step::Schema(schema),
+        Err(ParseError::Malformed(_)) => Step::Malformed(format!("malformed line: {}", clip(line))),
     }
 }
 
-const STDERR_TAIL_BYTES: usize = 64 * 1024;
-
-/// A bounded stderr tail kept by the reader thread.
-#[derive(Default)]
-struct StderrTail {
-    buf: Vec<u8>,
-}
-
-impl StderrTail {
-    fn push(&mut self, chunk: &[u8]) {
-        self.buf.extend_from_slice(chunk);
-        if self.buf.len() > STDERR_TAIL_BYTES {
-            let cut = self.buf.len() - STDERR_TAIL_BYTES;
-            // we only ever show the tail as lossy text; cutting at a UTF-8
-            // boundary avoids a permanent U+FFFD at the seam
-            let cut = self.buf[cut..].iter().position(|b| (b & 0xC0) != 0x80).map(|o| cut + o).unwrap_or(cut);
-            self.buf.drain(..cut);
-        }
-    }
-    fn text(&self) -> String {
-        String::from_utf8_lossy(&self.buf).into_owned()
-    }
-}
-
-pub fn locate(explicit: Option<&Path>) -> Result<PathBuf, PkgsError> {
-    if let Some(p) = explicit {
-        return if p.is_file() { Ok(p.to_path_buf()) } else { Err(PkgsError::NotFound(p.display().to_string())) };
-    }
-    if let Some(p) = std::env::var_os("PKGS_BIN") {
-        let p = PathBuf::from(p);
-        return if p.is_file() { Ok(p) } else { Err(PkgsError::NotFound(p.display().to_string())) };
-    }
-    std::env::var_os("PATH")
-        .and_then(|paths| std::env::split_paths(&paths).map(|d| d.join("pkgs")).find(|c| c.is_file()))
-        .ok_or_else(|| PkgsError::NotFound("pkgs not on PATH".to_string()))
-}
-
-/// One `pkgs list --cached --json` child (SPEC-tui §4 item 1, SPEC-pkgs §5.1).
-/// Ok(None) is the no-cache-yet case (exit 3). Never reads `last.json`
-/// directly; the envelope's own `generated_at` dates it for the badge.
-pub fn run_cached(bin: &Path) -> Result<Option<Envelope>, PkgsError> {
-    run_cached_env(bin, &[])
-}
-
-pub fn run_cached_env(bin: &Path, envs: &[(String, String)]) -> Result<Option<Envelope>, PkgsError> {
-    let argv: Vec<String> = vec!["list".into(), "--cached".into(), "--json".into()];
-    run_json_opt(bin, argv, envs)
-}
-
-fn run_json_opt(bin: &Path, argv: Vec<String>, envs: &[(String, String)]) -> Result<Option<Envelope>, PkgsError> {
-    let out = output_with(bin, argv, envs)?;
-    let code = out.status.code().unwrap_or(-1);
-    let stderr = first_stderr_line(&out.stderr);
-    match code {
-        0 => {
-            let env: Envelope = serde_json::from_slice(&out.stdout).map_err(|e| PkgsError::Parse(e.to_string()))?;
-            if env.schema != SCHEMA {
-                return Err(PkgsError::Schema(env.schema));
-            }
-            Ok(Some(env))
-        }
-        3 => Ok(None),
-        n => Err(PkgsError::Failed { code: n, stderr }),
-    }
-}
-
-fn output_with(bin: &Path, argv: Vec<String>, envs: &[(String, String)]) -> Result<std::process::Output, PkgsError> {
-    let mut cmd = Command::new(bin);
-    cmd.args(&argv)
-        .stdin(Stdio::null());
-    for (k, v) in envs {
-        cmd.env(k, v);
-    }
-    cmd.output().map_err(|e| PkgsError::Spawn(format!("{}: {e}: {argv:?}", bin.display())))
-}
-
-fn first_stderr_line(stderr: &[u8]) -> String {
-    String::from_utf8_lossy(stderr).lines().next().unwrap_or("").to_string()
-}
-
-/// Spawn `pkgs list --jsonl`, inheriting the environment, and stream its
-/// events into `tx` from a reader thread. The thread owns the child: it kills
-/// it if it does not exit with the stream (review R05).
-pub fn spawn_jsonl(bin: &Path, tx: Sender<Event>) -> Result<JoinHandle<()>, PkgsError> {
-    spawn_jsonl_env(bin, &[], tx)
-}
-
-/// As [`spawn_jsonl`], with extra environment entries for the child (tests use
-/// this to select fake fixtures without mutating process state).
-pub fn spawn_jsonl_env(bin: &Path, envs: &[(String, String)], tx: Sender<Event>) -> Result<JoinHandle<()>, PkgsError> {
-    let argv = vec![bin.display().to_string(), "list".to_string(), "--jsonl".to_string()];
-    spawn_argv(argv, envs, tx)
-}
-
-/// The reader entry point for any `pkgs`-shaped child (tests use it for
-/// deadlock pins; production uses [`spawn_jsonl_env`]).
-pub fn spawn_argv(argv: Vec<String>, envs: &[(String, String)], tx: Sender<Event>) -> Result<JoinHandle<()>, PkgsError> {
-    run_reader_thread(move || {
-        let mut cmd = Command::new(&argv[0]);
-        cmd.args(&argv[1..])
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        for (k, v) in envs {
-            cmd.env(k, v);
-        }
-        cmd.spawn().map_err(|e| PkgsError::Spawn(format!("{}: {e}", argv[0])))
-    }, tx)
-}
-
-fn run_reader_thread(
-    spawn: impl FnOnce() -> Result<std::process::Child, PkgsError>,
-    tx: Sender<Event>,
-) -> Result<JoinHandle<()>, PkgsError> {
-    let mut child = spawn()?;
-    let stdout = child.stdout.take().expect("piped stdout");
-    let stderr = child.stderr.take().expect("piped stderr");
-
-    // A child that fills the stderr pipe before closing stdout must not
-    // deadlock us: stderr is drained concurrently into a bounded tail
-    // (review R07, SPEC-pkgs's pipe-buffer deadlock class).
-    let stderr_thread = std::thread::spawn(move || {
-        let mut tail = StderrTail::default();
-        let mut reader = BufReader::new(stderr);
-        let mut chunk = [0u8; 4096];
-        loop {
-            match reader.read(&mut chunk) {
-                Ok(0) | Err(_) => break,
-                Ok(n) => tail.push(&chunk[..n]),
-            }
-        }
-        tail
-    });
-
-    Ok(std::thread::spawn(move || {
-        let mut saw_end = false;
-        let mut end_exit: Option<i32> = None;
-        let mut schema_sent = false;
-        let mut seen_sources: std::collections::HashSet<String> = std::collections::HashSet::new();
-        let mut started = false;
-        let reader = BufReader::new(stdout);
-        'outer: for line in reader.lines().map_while(Result::ok) {
-            if line.trim().is_empty() {
-                continue;
-            }
-            // Unknown event kinds are skipped, not errors: adding an event
-            // kind is an additive change and must not break this TUI
-            // (SPEC-pkgs §6.5, review F02).
-            let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else {
-                let _ = tx.send(Event::Malformed(shorten(&line)));
-                continue;
-            };
-            let Some(kind) = v.get("event").and_then(serde_json::Value::as_str) else {
-                let _ = tx.send(Event::Malformed(shorten(&line)));
-                continue;
-            };
-            let ev = match kind {
-                "start" => match serde_json::from_value::<JsonlEvent>(v) {
-                    Ok(JsonlEvent::Start { schema, sources, .. }) => {
-                        if schema != SCHEMA {
-                            let _ = tx.send(Event::Schema(schema));
-                            let _ = child.kill();
-                            schema_sent = true;
-                            break 'outer;
-                        }
-                        if started {
-                            let _ = tx.send(Event::Malformed(shorten(&line)));
-                            let _ = child.kill();
-                            break 'outer;
-                        }
-                        started = true;
-                        let run_id = parse_start_run_id(&line);
-                        Event::Start { sources, run_id }
-                    }
-                    Ok(_) | Err(_) => {
-                        let _ = tx.send(Event::Malformed(shorten(&line)));
-                        continue;
-                    }
-                },
-                "source" => match serde_json::from_value::<JsonlEvent>(v) {
-                    Ok(JsonlEvent::Source { source, packages }) => {
-                        if !started || !seen_sources.insert(source.id.clone()) {
-                            let _ = tx.send(Event::Malformed(shorten(&line)));
-                            let _ = child.kill();
-                            break 'outer;
-                        }
-                        Event::Source { source, packages }
-                    }
-                    Ok(_) | Err(_) => {
-                        let _ = tx.send(Event::Malformed(shorten(&line)));
-                        continue;
-                    }
-                },
-                "end" => match serde_json::from_value::<JsonlEvent>(v) {
-                    Ok(JsonlEvent::End { exit, duplicates }) => {
-                        saw_end = true;
-                        end_exit = Some(exit);
-                        Event::End { exit, duplicates }
-                    }
-                    Ok(_) | Err(_) => {
-                        let _ = tx.send(Event::Malformed(shorten(&line)));
-                        continue;
-                    }
-                },
-                _ => continue, // unknown event kind: ignored
-            };
-            if tx.send(ev).is_err() {
-                break; // the UI is gone; stop reading and let the child die
-            }
-        }
-        // Whatever the reason we stopped reading, drain the child: readers are
-        // gone, so the child may be blocked on stdout; kill it so the pipes close.
-        let _ = child.stdout.take();
-        let status = child.wait().ok();
-        let code = status.and_then(|s| s.code()).unwrap_or(-1);
-        let tail = stderr_thread.join().map(|t| t.text()).unwrap_or_default();
-        // a schema stop is terminal on its own; a Failed after it would only
-        // clobber the message the app kept (review R09's ordering rule)
-        if schema_sent {
+/// `pkgs list --jsonl`: forward each event as it arrives. Returns when the child has
+/// exited. A run that never reaches `end` reports [`PkgsMsg::StreamFailed`].
+pub fn stream_live(bin: &Path, run: u64, mut send: impl FnMut(PkgsMsg)) {
+    let spawned = Command::new(bin)
+        .args(["list", "--jsonl"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match spawned {
+        Ok(c) => c,
+        Err(e) => {
+            send(PkgsMsg::StreamFailed {
+                run,
+                message: format!("{}: {e}", bin.display()),
+            });
             return;
         }
-        if tx.send(reconcile(saw_end, end_exit, code, &tail)).is_err() {
-            // nothing to do; the receiver is gone
+    };
+    // Drain stderr on its own thread so a chatty child can never block on a full pipe.
+    let stderr = child.stderr.take();
+    let stderr_reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(mut pipe) = stderr {
+            let _ = pipe.read_to_string(&mut text);
         }
-    }))
-}
+        text
+    });
 
-fn shorten(line: &str) -> String {
-    line.chars().take(80).collect()
-}
-
-/// The `run_id` of the run, from the raw start line (SPEC-pkgs §6.5, §4 item 8).
-pub fn parse_start_run_id(line: &str) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(line)
-        .ok()?
-        .get("run_id")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string)
-}
-
-fn run_json<T: serde::de::DeserializeOwned>(bin: &Path, argv: Vec<String>, envs: &[(String, String)])
-    -> Result<(i32, Result<T, String>, String), PkgsError>
-{
-    let out = output_with(bin, argv, envs)?;
-    let code = out.status.code().unwrap_or(-1);
-    let stderr = first_stderr_line(&out.stderr);
-    let parsed = serde_json::from_slice::<T>(&out.stdout).map_err(|e| e.to_string());
-    Ok((code, parsed, stderr))
-}
-
-pub fn run_diff(bin: &Path, obs: &Observation) -> Result<DiffEnvelope, PkgsError> {
-    run_diff_env(bin, obs, &[])
-}
-
-pub fn run_diff_env(bin: &Path, obs: &Observation, envs: &[(String, String)]) -> Result<DiffEnvelope, PkgsError> {
-    let mut argv: Vec<String> = vec!["diff".into(), "--json".into()];
-    argv.extend(obs.argv());
-    let (code, parsed, stderr) = run_json::<DiffEnvelope>(bin, argv, envs)?;
-    match code {
-        0 | 2 | 3 => {
-            if code == 3 { return Err(PkgsError::NoSnapshot); }
-            let d = parsed.map_err(PkgsError::Parse)?;
-            if d.schema != SCHEMA { Err(PkgsError::Schema(d.schema)) } else { Ok(d) }
+    let mut ended = false;
+    let mut problem: Option<String> = None;
+    if let Some(stdout) = child.stdout.take() {
+        for line in BufReader::new(stdout).lines() {
+            let line = match line {
+                Ok(l) => l,
+                Err(e) => {
+                    problem = Some(format!("reading pkgs output: {e}"));
+                    break;
+                }
+            };
+            match step(run, &line) {
+                Step::Send(msg) => {
+                    ended |= matches!(msg, PkgsMsg::End { .. });
+                    send(msg);
+                }
+                Step::Skip => {}
+                Step::Schema(schema) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = stderr_reader.join();
+                    send(PkgsMsg::StreamSchema { run, schema });
+                    return;
+                }
+                Step::Malformed(what) => {
+                    if !ended {
+                        problem = Some(what);
+                    }
+                    break;
+                }
+            }
         }
-        _ => Err(PkgsError::Failed { code, stderr }),
     }
-}
-
-pub fn run_snapshot(bin: &Path, obs: &Observation) -> Result<SnapshotResult, PkgsError> {
-    run_snapshot_env(bin, obs, &[])
-}
-
-pub fn run_snapshot_env(bin: &Path, obs: &Observation, envs: &[(String, String)]) -> Result<SnapshotResult, PkgsError> {
-    let mut argv: Vec<String> = vec!["snapshot".into(), "--json".into()];
-    argv.extend(obs.argv());
-    let (code, parsed, stderr) = run_json::<SnapshotResult>(bin, argv, envs)?;
-    match code {
-        0 | 2 => parsed.map_err(PkgsError::Parse),
-        _ => Err(PkgsError::Failed { code, stderr }),
+    if problem.is_some() {
+        let _ = child.kill();
+    }
+    let code = child.wait().ok().and_then(|s| s.code());
+    let stderr_text = stderr_reader.join().unwrap_or_default();
+    if !ended {
+        // A problem found in the stream is the cause. Once the child has been killed for
+        // it, whatever it wrote to stderr is only the consequence (a broken pipe).
+        let message = problem.unwrap_or_else(|| error_line(&stderr_text, code));
+        send(PkgsMsg::StreamFailed { run, message });
     }
 }
 
@@ -372,38 +370,60 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconcile_matches_end_exit() {
-        assert!(matches!(reconcile(true, Some(0), 0, ""), Event::Done));
-        assert!(matches!(reconcile(true, Some(2), 2, ""), Event::Done));
-        let f = reconcile(true, Some(0), 9, "boom\nmore");
-        assert!(matches!(&f, Event::Failed { code: 9, .. }));
-        let f = reconcile(false, None, 9, "first\nsecond");
-        assert!(matches!(&f, Event::Failed { code: 9, stderr } if stderr == "second"));
+    fn observation_flags() {
+        assert_eq!(Observation::Run("r1".into()).args(), ["--run", "r1"]);
+        assert_eq!(Observation::Cached.args(), ["--cached"]);
+        assert!(Observation::Fresh.args().is_empty());
     }
 
     #[test]
-    fn stderr_tail_stays_bounded() {
-        let mut t = StderrTail::default();
-        let chunk = [b'x'; 4096];
-        for _ in 0..40 {
-            t.push(&chunk);
-        }
-        assert!(t.buf.len() <= STDERR_TAIL_BYTES);
-        assert!(t.text().len() <= STDERR_TAIL_BYTES);
+    fn error_line_prefers_pkgs_own_message() {
+        let argparse =
+            "usage: pkgs [-h] COMMAND ...\npkgs: error: unrecognized arguments: --cached\n";
+        assert_eq!(
+            error_line(argparse, Some(2)),
+            "pkgs: error: unrecognized arguments: --cached"
+        );
+        assert_eq!(error_line("fake failure\n", Some(7)), "fake failure");
+        assert_eq!(error_line("", Some(7)), "exit 7");
+        assert_eq!(error_line("  \n", None), "killed by a signal");
     }
 
     #[test]
-    fn observation_argv_shapes() {
-        assert_eq!(Observation::Cached.argv(), vec!["--cached"]);
-        assert_eq!(Observation::Run("20260923T154012-3f9a1c2e".into()).argv(),
-                   vec!["--run", "20260923T154012-3f9a1c2e"]);
-        assert_eq!(Observation::Legacy.argv(), Vec::<String>::new());
+    fn locate_rejects_a_missing_explicit_path() {
+        assert_eq!(
+            locate(Some(Path::new("/nonexistent/pkgs")), None, None),
+            None
+        );
+        assert_eq!(
+            locate(None, Some(OsStr::new("/nonexistent/pkgs")), None),
+            None
+        );
     }
 
     #[test]
-    fn parse_start_run_id_reads_field() {
-        let l = r#"{"event":"start","schema":1,"run_id":"20260923T154012-3f9a1c2e","sources":[]}"#;
-        assert_eq!(parse_start_run_id(l), Some("20260923T154012-3f9a1c2e".to_string()));
-        assert_eq!(parse_start_run_id(r#"{"event":"start","schema":1}"#), None);
+    fn locate_searches_path_for_a_bare_name() {
+        let found = locate(
+            None,
+            Some(OsStr::new("sh")),
+            Some(OsStr::new("/nonexistent:/bin")),
+        );
+        assert_eq!(found, Some(PathBuf::from("/bin/sh")));
+        assert_eq!(
+            locate(None, None, Some(OsStr::new("/nonexistent"))),
+            None,
+            "no pkgs in an empty PATH"
+        );
+        assert_eq!(locate(None, None, None), None);
+    }
+
+    #[test]
+    fn explicit_wins_over_the_environment() {
+        let found = locate(
+            Some(Path::new("/bin/sh")),
+            Some(OsStr::new("/nonexistent/pkgs")),
+            None,
+        );
+        assert_eq!(found, Some(PathBuf::from("/bin/sh")));
     }
 }

@@ -1,0 +1,30 @@
+ pkgs   All 499   Recent 7d 33   Diff   Dups                                                               ● live 18:21
+ / filter by name or command                                                                                33 packages
+╭ Sources ─────────────╮╭ Recent · 7d ─────────────────────────────────────────────────────────────── sort installed ▼ ╮
+│ 1 ● apt       351    ││  NAME                                  VERSION           SOURCE    INSTALLED ▼               │
+│ 2 ● snap       26    ││▌ markdown-tui-explorer                 1.34.75           cargo     29m ago  23 Sep 18:00    ┃│
+│ 3 ● flatpak     5    ││  mdtui                                 0.3.0             cargo     35m ago  23 Sep 17:54    ┃│
+│ 4 ● brew        4    ││  core22                                20260824          snap      3h ago   23 Sep 15:23    ┃│
+│ 5 ● cargo      15    ││  forgit                                26.09.1           brew      3h ago   23 Sep 15:21    ┃│
+│ 6 ● uv          6    ││  fzf                                   0.74.4            brew      3h ago   23 Sep 15:21    ││
+│ 7 ● npm        18    ││  openjdk-21-jdk-headless               21.0.12.1+1-1~2…  apt       3h ago   23 Sep 15:18    ││
+│ 8 ● pnpm        0    ││  linux-tools-generic                   6.8.0-142.142     apt       3h ago   23 Sep 15:18    ││
+│ 9 ● go          0    ││  libxml2-utils                         2.9.14+dfsg-1.3…  apt       3h ago   23 Sep 15:18    ││
+│ 0 ● pipx        –    ││  gstreamer1.0-plugins-good             1.24.2-1ubuntu1…  apt       3h ago   23 Sep 15:18    ││
+│   ● webi       10    ││  gstreamer1.0-plugins-base             1.24.2-1ubuntu0…  apt       3h ago   23 Sep 15:18    ││
+│   ● loose      64    ││  libgstreamer-gl1.0-0                  1.24.2-1ubuntu0…  apt       3h ago   23 Sep 15:18    ││
+│                      ││  libgstreamer-plugins-base1.0-0        1.24.2-1ubuntu0…  apt       3h ago   23 Sep 15:18    ││
+│                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+│                      │╭ Details ─────────────────────────────────────────────────────────────────────────────────────╮
+│                      ││ markdown-tui-explorer 1.34.75 · cargo · user · requested                                     │
+│                      ││ installed   23 Sep 2026 18:00 · 29m ago  (mtime:~/.cargo/bin/markdown-reader)                │
+│                      ││ path        ~/.cargo/bin/markdown-reader                                                     │
+│                      ││ bins        markdown-reader   origin crates.io                                               │
+│                      ││  x  remove  cargo uninstall markdown-tui-explorer                                            │
+│                      ││  u  upgrade cargo install markdown-tui-explorer                                              │
+│                      ││  i  info    cargo info markdown-tui-explorer                                                 │
+│                      ││ extra       features: – · profile: release · target: x86_64-unknown-linux-gnu                │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ 1 of 33 · sort installed · recent        ?  help   /  filter   x  remove   u  upgrade   n  recent   d  diff   s  sort

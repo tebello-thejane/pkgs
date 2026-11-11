@@ -1,14 +1,10 @@
-//! Sort cycle per SPEC-tui §7: name → installed (newest first, nulls last) →
-//! source (then name) → version → name.
+//! Sort keys and comparators (SPEC-tui §7): `name → installed → source → version`.
 
-use crate::model::Package;
-use crate::timefmt::parse_iso;
-use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortKey {
+    #[default]
     Name,
     Installed,
     Source,
@@ -16,15 +12,14 @@ pub enum SortKey {
 }
 
 impl SortKey {
-    pub fn next(self) -> SortKey {
-        match self {
-            SortKey::Name => SortKey::Installed,
-            SortKey::Installed => SortKey::Source,
-            SortKey::Source => SortKey::Version,
-            SortKey::Version => SortKey::Name,
-        }
-    }
-    pub fn label(self) -> &'static str {
+    pub const ALL: [SortKey; 4] = [
+        SortKey::Name,
+        SortKey::Installed,
+        SortKey::Source,
+        SortKey::Version,
+    ];
+
+    pub fn as_str(self) -> &'static str {
         match self {
             SortKey::Name => "name",
             SortKey::Installed => "installed",
@@ -32,47 +27,93 @@ impl SortKey {
             SortKey::Version => "version",
         }
     }
-}
 
-impl std::str::FromStr for SortKey {
-    type Err = String;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "name" => Ok(SortKey::Name),
-            "installed" => Ok(SortKey::Installed),
-            "source" => Ok(SortKey::Source),
-            "version" => Ok(SortKey::Version),
-            other => Err(format!("unknown sort key {other:?}")),
-        }
+    pub fn parse(text: &str) -> Option<SortKey> {
+        SortKey::ALL.into_iter().find(|k| k.as_str() == text)
+    }
+
+    pub fn next(self) -> SortKey {
+        let i = SortKey::ALL.iter().position(|k| *k == self).unwrap_or(0);
+        SortKey::ALL[(i + 1) % SortKey::ALL.len()]
     }
 }
 
-fn by_name(a: &Package, b: &Package) -> Ordering {
-    a.name.to_lowercase().cmp(&b.name.to_lowercase())
-        .then_with(|| a.source.cmp(&b.source))
-        .then_with(|| a.name.cmp(&b.name))
+/// The fields a comparator needs, borrowed from a row.
+#[derive(Debug, Clone, Copy)]
+pub struct Sortable<'a> {
+    pub name: &'a str,
+    pub source: &'a str,
+    pub version: Option<&'a str>,
+    pub installed: Option<i64>,
 }
 
-pub fn compare(key: SortKey, a: &Package, b: &Package) -> Ordering {
-    match key {
-        SortKey::Name => by_name(a, b),
-        SortKey::Installed => {
-            let ta = a.installed_at.as_deref().and_then(parse_iso);
-            let tb = b.installed_at.as_deref().and_then(parse_iso);
-            match (ta, tb) {
-                (Some(x), Some(y)) => y.cmp(&x).then_with(|| by_name(a, b)),
-                (Some(_), None) => Ordering::Less,
-                (None, Some(_)) => Ordering::Greater,
-                (None, None) => by_name(a, b),
+fn name_cmp(a: &str, b: &str) -> Ordering {
+    let lower = |s: &str| s.to_lowercase();
+    lower(a).cmp(&lower(b)).then_with(|| a.cmp(b))
+}
+
+/// Compare version strings piece by piece: digit runs as numbers, the rest as text, so
+/// `1.10` sorts after `1.9`. No package manager's own rules are applied.
+pub fn version_cmp(a: &str, b: &str) -> Ordering {
+    fn pieces(s: &str) -> Vec<(bool, &str)> {
+        let mut out = Vec::new();
+        let mut start = 0;
+        let mut prev: Option<bool> = None;
+        for (i, ch) in s.char_indices() {
+            let digit = ch.is_ascii_digit();
+            if prev.is_some_and(|p| p != digit) {
+                out.push((prev.unwrap(), &s[start..i]));
+                start = i;
             }
+            prev = Some(digit);
         }
-        SortKey::Source => a.source.cmp(&b.source).then_with(|| by_name(a, b)),
-        SortKey::Version => match (&a.version, &b.version) {
-            (Some(x), Some(y)) => x.cmp(y).then_with(|| by_name(a, b)),
-            (Some(_), None) => Ordering::Less,
-            (None, Some(_)) => Ordering::Greater,
-            (None, None) => by_name(a, b),
-        },
+        if let Some(p) = prev {
+            out.push((p, &s[start..]));
+        }
+        out
+    }
+    let (pa, pb) = (pieces(a), pieces(b));
+    for (x, y) in pa.iter().zip(pb.iter()) {
+        let ord = match (x.0, y.0) {
+            (true, true) => {
+                let (nx, ny) = (x.1.trim_start_matches('0'), y.1.trim_start_matches('0'));
+                nx.len().cmp(&ny.len()).then_with(|| nx.cmp(ny))
+            }
+            (true, false) => Ordering::Greater,
+            (false, true) => Ordering::Less,
+            (false, false) => x.1.cmp(y.1),
+        };
+        if ord != Ordering::Equal {
+            return ord;
+        }
+    }
+    pa.len().cmp(&pb.len())
+}
+
+/// Missing values sort last whichever way the key runs.
+fn nulls_last<T>(a: Option<T>, b: Option<T>, f: impl Fn(T, T) -> Ordering) -> Ordering {
+    match (a, b) {
+        (Some(x), Some(y)) => f(x, y),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+/// Order two rows by `key`. `reverse` flips the key itself but keeps missing values last
+/// and keeps the name tie-break ascending.
+pub fn compare(a: &Sortable, b: &Sortable, key: SortKey, reverse: bool) -> Ordering {
+    let flip = |o: Ordering| if reverse { o.reverse() } else { o };
+    let by_name = || name_cmp(a.name, b.name).then_with(|| a.source.cmp(b.source));
+    match key {
+        SortKey::Name => flip(by_name()),
+        SortKey::Installed => {
+            nulls_last(a.installed, b.installed, |x, y| flip(y.cmp(&x))).then_with(by_name)
+        }
+        SortKey::Source => flip(a.source.cmp(b.source)).then_with(by_name),
+        SortKey::Version => {
+            nulls_last(a.version, b.version, |x, y| flip(version_cmp(x, y))).then_with(by_name)
+        }
     }
 }
 
@@ -80,55 +121,100 @@ pub fn compare(key: SortKey, a: &Package, b: &Package) -> Ordering {
 mod tests {
     use super::*;
 
-    fn p(name: &str, source: &str, installed: Option<&str>, version: Option<&str>) -> Package {
-        serde_json::from_value(serde_json::json!({
-            "name": name, "source": source, "installed_at": installed, "version": version,
-        })).unwrap()
+    fn row<'a>(
+        name: &'a str,
+        source: &'a str,
+        version: Option<&'a str>,
+        installed: Option<i64>,
+    ) -> Sortable<'a> {
+        Sortable {
+            name,
+            source,
+            version,
+            installed,
+        }
+    }
+
+    fn order(rows: &[Sortable], key: SortKey, reverse: bool) -> Vec<String> {
+        let mut v: Vec<&Sortable> = rows.iter().collect();
+        v.sort_by(|a, b| compare(a, b, key, reverse));
+        v.iter().map(|r| r.name.to_string()).collect()
+    }
+
+    fn rows() -> Vec<Sortable<'static>> {
+        vec![
+            row("zoxide", "cargo", Some("0.9.9"), Some(300)),
+            row("Ack", "apt", Some("3.7.0-1"), Some(100)),
+            row("bat", "brew", None, None),
+            row("fzf", "brew", Some("0.74.4"), Some(200)),
+        ]
     }
 
     #[test]
-    fn cycle_is_closed() {
+    fn by_name_ignores_case() {
+        assert_eq!(
+            order(&rows(), SortKey::Name, false),
+            ["Ack", "bat", "fzf", "zoxide"]
+        );
+        assert_eq!(
+            order(&rows(), SortKey::Name, true),
+            ["zoxide", "fzf", "bat", "Ack"]
+        );
+    }
+
+    #[test]
+    fn by_installed_is_newest_first_with_nulls_last() {
+        assert_eq!(
+            order(&rows(), SortKey::Installed, false),
+            ["zoxide", "fzf", "Ack", "bat"]
+        );
+        assert_eq!(
+            order(&rows(), SortKey::Installed, true),
+            ["Ack", "fzf", "zoxide", "bat"],
+            "reversed keeps nulls last"
+        );
+    }
+
+    #[test]
+    fn by_source_then_name() {
+        assert_eq!(
+            order(&rows(), SortKey::Source, false),
+            ["Ack", "bat", "fzf", "zoxide"]
+        );
+    }
+
+    #[test]
+    fn by_version_is_numeric_aware_with_nulls_last() {
+        assert_eq!(
+            order(&rows(), SortKey::Version, false),
+            ["zoxide", "fzf", "Ack", "bat"],
+            "0.9.9 sorts before 0.74.4: 9 < 74"
+        );
+    }
+
+    #[test]
+    fn version_pieces_compare_as_numbers() {
+        let cases = [
+            ("1.9", "1.10", Ordering::Less),
+            ("1.10", "1.9", Ordering::Greater),
+            ("2.0", "2.0", Ordering::Equal),
+            ("1.0", "1.0.1", Ordering::Less),
+            ("1.2.3-1", "1.2.3-2", Ordering::Less),
+            ("007", "7", Ordering::Equal),
+            ("1.0a", "1.0b", Ordering::Less),
+            ("v2", "10", Ordering::Less),
+        ];
+        for (a, b, want) in cases {
+            assert_eq!(version_cmp(a, b), want, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn keys_cycle_and_round_trip() {
         assert_eq!(SortKey::Name.next(), SortKey::Installed);
-        assert_eq!(SortKey::Installed.next(), SortKey::Source);
-        assert_eq!(SortKey::Source.next(), SortKey::Version);
         assert_eq!(SortKey::Version.next(), SortKey::Name);
-        assert_eq!("installed".parse::<SortKey>(), Ok(SortKey::Installed));
-        assert!("bogus".parse::<SortKey>().is_err());
-    }
-
-    #[test]
-    fn name_sort_is_case_insensitive_then_source() {
-        let a = p("Glow", "snap", None, None);
-        let b = p("ekphos", "cargo", None, None);
-        let c = p("glow", "apt", None, None);
-        let mut v = [a.clone(), b.clone(), c.clone()];
-        v.sort_by(|x, y| compare(SortKey::Name, x, y));
-        assert_eq!(v.iter().map(|x| (&x.name[..], &x.source[..])).collect::<Vec<_>>(),
-                   vec![("ekphos", "cargo"), ("glow", "apt"), ("Glow", "snap")]);
-    }
-
-    #[test]
-    fn installed_sort_puts_nulls_last_across_offsets() {
-        let newest = p("n", "s", Some("2026-09-23T10:44:42+02:00"), None);
-        let older_utc = p("o", "s", Some("2026-09-23T08:00:00Z"), None); // 10:00 +02:00, older
-        let none = p("z", "s", None, None);
-        let bad = p("b", "s", Some("garbage"), None);
-        let mut v = [none.clone(), older_utc.clone(), bad.clone(), newest.clone()];
-        v.sort_by(|x, y| compare(SortKey::Installed, x, y));
-        let names: Vec<&str> = v.iter().map(|x| x.name.as_str()).collect();
-        assert_eq!(&names[..2], &["n", "o"]);
-        assert!(names[2..].contains(&"z") && names[2..].contains(&"b"));
-    }
-
-    #[test]
-    fn source_sort_then_name_and_version_sort_nulls_last() {
-        let a = p("b", "snap", None, Some("1.0"));
-        let b = p("a", "snap", None, None);
-        let c = p("z", "apt", None, Some("0.9"));
-        let mut v = [a.clone(), b.clone(), c.clone()];
-        v.sort_by(|x, y| compare(SortKey::Source, x, y));
-        assert_eq!(v.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["z", "a", "b"]);
-        v.sort_by(|x, y| compare(SortKey::Version, x, y));
-        assert_eq!(v.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["z", "b", "a"]);
+        for k in SortKey::ALL {
+            assert_eq!(SortKey::parse(k.as_str()), Some(k));
+        }
     }
 }

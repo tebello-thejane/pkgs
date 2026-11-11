@@ -1,194 +1,275 @@
-//! Clipboard backends in SPEC-tui §8 order. Text is copied, never executed.
+//! Clipboard backends (SPEC-tui §8). The backend is chosen once at start; the action
+//! keys only ever copy text, nothing is executed.
 
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
-pub trait Clipboard {
-    fn copy(&mut self, text: &str) -> Result<(), String>;
-    fn name(&self) -> &'static str;
-}
+pub const CLIP_EXE: &str = "/mnt/c/Windows/System32/clip.exe";
+const WSL_INTEROP: &str = "/proc/sys/fs/binfmt_misc/WSLInterop";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
     Clip,
     Wl,
-    X,
+    Xclip,
+    Xsel,
     Osc52,
 }
 
-impl std::str::FromStr for Backend {
-    type Err = String;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "clip" => Ok(Backend::Clip),
-            "wl" => Ok(Backend::Wl),
-            "x" => Ok(Backend::X),
-            "osc52" => Ok(Backend::Osc52),
-            o => Err(format!("unknown clipboard backend {o:?} (clip|wl|x|osc52)")),
+impl Backend {
+    /// Name shown in the help view.
+    pub fn name(self) -> &'static str {
+        match self {
+            Backend::Clip => "clip.exe",
+            Backend::Wl => "wl-copy",
+            Backend::Xclip => "xclip",
+            Backend::Xsel => "xsel",
+            Backend::Osc52 => "OSC 52",
         }
     }
 }
 
-/// Everything `choose` looks at, injectable for tests.
-pub struct Env {
-    pub wsl_interop: bool,
-    pub wayland_display: bool,
+/// The facts backend selection depends on, gathered once so the choice is a pure function.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Probe {
+    pub wsl: bool,
+    pub clip_exe: bool,
+    pub wayland: bool,
+    pub wl_copy: bool,
     pub display: bool,
-    pub has: Box<dyn Fn(&str) -> bool>,
+    pub xclip: bool,
+    pub xsel: bool,
 }
-
-const CLIP_EXE: &str = "/mnt/c/Windows/System32/clip.exe";
 
 fn on_path(bin: &str) -> bool {
-    if bin.starts_with('/') {
-        return std::path::Path::new(bin).is_file();
-    }
     std::env::var_os("PATH")
-        .map(|p| std::env::split_paths(&p).any(|d| d.join(bin).is_file()))
-        .unwrap_or(false)
+        .is_some_and(|paths| std::env::split_paths(&paths).any(|dir| dir.join(bin).is_file()))
 }
 
-impl Env {
-    pub fn detect() -> Env {
-        Env {
-            wsl_interop: std::path::Path::new("/proc/sys/fs/binfmt_misc/WSLInterop").exists()
-                || std::env::var_os("WSL_INTEROP").is_some(),
-            wayland_display: std::env::var_os("WAYLAND_DISPLAY").is_some(),
-            display: std::env::var_os("DISPLAY").is_some(),
-            has: Box::new(on_path),
+fn env_set(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| !v.is_empty())
+}
+
+impl Probe {
+    pub fn from_system() -> Probe {
+        Probe {
+            wsl: Path::new(WSL_INTEROP).exists() || env_set("WSL_INTEROP"),
+            clip_exe: Path::new(CLIP_EXE).is_file(),
+            wayland: env_set("WAYLAND_DISPLAY"),
+            wl_copy: on_path("wl-copy"),
+            display: env_set("DISPLAY"),
+            xclip: on_path("xclip"),
+            xsel: on_path("xsel"),
         }
     }
 }
 
-pub fn choose(env: &Env) -> Backend {
-    if env.wsl_interop && (env.has)(CLIP_EXE) {
+/// First usable backend, in the spec's order.
+pub fn select(probe: &Probe) -> Backend {
+    if probe.wsl && probe.clip_exe {
         Backend::Clip
-    } else if env.wayland_display && (env.has)("wl-copy") {
+    } else if probe.wayland && probe.wl_copy {
         Backend::Wl
-    } else if env.display && ((env.has)("xclip") || (env.has)("xsel")) {
-        Backend::X
+    } else if probe.display && probe.xclip {
+        Backend::Xclip
+    } else if probe.display && probe.xsel {
+        Backend::Xsel
     } else {
         Backend::Osc52
     }
 }
 
-struct Piped {
-    argv: &'static [&'static str],
-    name: &'static str,
-}
-
-impl Clipboard for Piped {
-    fn copy(&mut self, text: &str) -> Result<(), String> {
-        let mut child = Command::new(self.argv[0])
-            .args(&self.argv[1..])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("{}: {e}", self.argv[0]))?;
-        child.stdin.take().ok_or("no stdin")?
-            .write_all(text.trim_end_matches('\n').as_bytes())
-            .map_err(|e| e.to_string())?;
-        let status = child.wait().map_err(|e| e.to_string())?;
-        if status.success() { Ok(()) } else { Err(format!("{} exited {status}", self.argv[0])) }
+/// `--clipboard clip|wl|x|osc52`. `x` picks xclip, or xsel when only that exists.
+pub fn forced(name: &str, probe: &Probe) -> Option<Backend> {
+    match name {
+        "clip" => Some(Backend::Clip),
+        "wl" => Some(Backend::Wl),
+        "x" => Some(if !probe.xclip && probe.xsel {
+            Backend::Xsel
+        } else {
+            Backend::Xclip
+        }),
+        "osc52" => Some(Backend::Osc52),
+        _ => None,
     }
-    fn name(&self) -> &'static str { self.name }
 }
 
-pub struct Osc52<W: Write> {
-    pub out: W,
+/// Where copied text goes. Tests inject a recorder; no test touches `clip.exe`.
+pub trait Clipboard {
+    fn name(&self) -> String;
+    fn copy(&mut self, text: &str) -> Result<(), String>;
 }
 
-fn base64(bytes: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut s = String::with_capacity(bytes.len().div_ceil(3) * 4);
+pub struct SystemClipboard {
+    pub backend: Backend,
+}
+
+fn pipe_to(program: &str, args: &[&str], text: &str) -> Result<(), String> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{program}: {e}"))?;
+    {
+        let mut stdin = child.stdin.take().ok_or("no stdin")?;
+        stdin
+            .write_all(text.as_bytes())
+            .map_err(|e| format!("{program}: {e}"))?;
+    }
+    // xclip and wl-copy fork to serve the selection; waiting on the parent is enough.
+    let status = child.wait().map_err(|e| format!("{program}: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program}: {status}"))
+    }
+}
+
+pub fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
         let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
-        s.push(T[(n >> 18 & 63) as usize] as char);
-        s.push(T[(n >> 12 & 63) as usize] as char);
-        s.push(if chunk.len() > 1 { T[(n >> 6 & 63) as usize] as char } else { '=' });
-        s.push(if chunk.len() > 2 { T[(n & 63) as usize] as char } else { '=' });
+        out.push(TABLE[(n >> 18) as usize & 63] as char);
+        out.push(TABLE[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
-    s
+    out
 }
 
-impl<W: Write> Clipboard for Osc52<W> {
+/// The OSC 52 sequence that asks the terminal to set its clipboard.
+pub fn osc52(text: &str) -> String {
+    format!("\x1b]52;c;{}\x07", base64(text.as_bytes()))
+}
+
+impl Clipboard for SystemClipboard {
+    fn name(&self) -> String {
+        self.backend.name().to_string()
+    }
+
     fn copy(&mut self, text: &str) -> Result<(), String> {
-        write!(self.out, "\x1b]52;c;{}\x07", base64(text.as_bytes())).map_err(|e| e.to_string())?;
-        self.out.flush().map_err(|e| e.to_string())
-    }
-    fn name(&self) -> &'static str { "osc52" }
-}
-
-pub fn open(backend: Backend) -> Box<dyn Clipboard> {
-    match backend {
-        Backend::Clip => Box::new(Piped { argv: &[CLIP_EXE], name: "clip.exe" }),
-        Backend::Wl => Box::new(Piped { argv: &["wl-copy"], name: "wl-copy" }),
-        Backend::X => {
-            if on_path("xclip") {
-                Box::new(Piped { argv: &["xclip", "-selection", "clipboard"], name: "xclip" })
-            } else {
-                Box::new(Piped { argv: &["xsel", "--clipboard", "--input"], name: "xsel" })
+        let text = text.strip_suffix('\n').unwrap_or(text);
+        match self.backend {
+            Backend::Clip => pipe_to(CLIP_EXE, &[], text),
+            Backend::Wl => pipe_to("wl-copy", &[], text),
+            Backend::Xclip => pipe_to("xclip", &["-selection", "clipboard"], text),
+            Backend::Xsel => pipe_to("xsel", &["--clipboard", "--input"], text),
+            Backend::Osc52 => {
+                let mut out = std::io::stdout().lock();
+                out.write_all(osc52(text).as_bytes())
+                    .and_then(|_| out.flush())
+                    .map_err(|e| format!("OSC 52: {e}"))
             }
         }
-        Backend::Osc52 => Box::new(Osc52 { out: std::io::stdout() }),
     }
-}
-
-#[derive(Default)]
-pub struct Recording {
-    pub copied: Vec<String>,
-}
-
-impl Clipboard for Recording {
-    fn copy(&mut self, text: &str) -> Result<(), String> {
-        self.copied.push(text.to_string());
-        Ok(())
-    }
-    fn name(&self) -> &'static str { "recording" }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn env(wsl: bool, wl: bool, x: bool, present: &'static [&'static str]) -> Env {
-        Env {
-            wsl_interop: wsl,
-            wayland_display: wl,
-            display: x,
-            has: Box::new(move |b| present.contains(&b)),
+    #[test]
+    fn selection_follows_the_spec_order() {
+        let all = Probe {
+            wsl: true,
+            clip_exe: true,
+            wayland: true,
+            wl_copy: true,
+            display: true,
+            xclip: true,
+            xsel: true,
+        };
+        let cases = [
+            (all.clone(), Backend::Clip),
+            (
+                Probe {
+                    wsl: false,
+                    ..all.clone()
+                },
+                Backend::Wl,
+            ),
+            (
+                Probe {
+                    clip_exe: false,
+                    wl_copy: false,
+                    ..all.clone()
+                },
+                Backend::Xclip,
+            ),
+            (
+                Probe {
+                    wsl: false,
+                    wayland: false,
+                    xclip: false,
+                    ..all.clone()
+                },
+                Backend::Xsel,
+            ),
+            (
+                Probe {
+                    wsl: false,
+                    wayland: false,
+                    display: false,
+                    ..all.clone()
+                },
+                Backend::Osc52,
+            ),
+            (Probe::default(), Backend::Osc52),
+        ];
+        for (probe, want) in cases {
+            assert_eq!(select(&probe), want, "{probe:?}");
         }
     }
 
     #[test]
-    fn choose_follows_spec_order() {
-        assert_eq!(choose(&env(true, true, true, &[CLIP_EXE, "wl-copy", "xclip"])), Backend::Clip);
-        assert_eq!(choose(&env(false, true, true, &["wl-copy", "xclip"])), Backend::Wl);
-        assert_eq!(choose(&env(false, true, true, &["xclip"])), Backend::X);
-        assert_eq!(choose(&env(false, false, true, &["xsel"])), Backend::X);
-        assert_eq!(choose(&env(false, false, false, &["xclip"])), Backend::Osc52);
-        assert_eq!(choose(&env(true, false, false, &[])), Backend::Osc52);
+    fn forcing_a_backend() {
+        let p = Probe::default();
+        assert_eq!(forced("clip", &p), Some(Backend::Clip));
+        assert_eq!(forced("wl", &p), Some(Backend::Wl));
+        assert_eq!(forced("x", &p), Some(Backend::Xclip));
+        assert_eq!(forced("osc52", &p), Some(Backend::Osc52));
+        assert_eq!(forced("pbcopy", &p), None);
+        let only_xsel = Probe {
+            xsel: true,
+            ..Probe::default()
+        };
+        assert_eq!(forced("x", &only_xsel), Some(Backend::Xsel));
     }
 
     #[test]
-    fn backend_parses() {
-        assert_eq!("clip".parse::<Backend>(), Ok(Backend::Clip));
-        assert!("pbcopy".parse::<Backend>().is_err());
+    fn base64_matches_known_vectors() {
+        let cases = [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("sudo snap remove glow", "c3VkbyBzbmFwIHJlbW92ZSBnbG93"),
+        ];
+        for (text, want) in cases {
+            assert_eq!(base64(text.as_bytes()), want);
+        }
     }
 
     #[test]
-    fn recording_double_records() {
-        let mut r = Recording::default();
-        r.copy("sudo snap remove glow").unwrap();
-        assert_eq!(r.copied, vec!["sudo snap remove glow".to_string()]);
-    }
-
-    #[test]
-    fn osc52_encodes_base64() {
-        let mut sink = Vec::new();
-        Osc52 { out: &mut sink }.copy("hi").unwrap();
-        assert_eq!(String::from_utf8(sink).unwrap(), "\x1b]52;c;aGk=\x07");
+    fn osc52_wraps_the_payload() {
+        assert_eq!(osc52("foo"), "\x1b]52;c;Zm9v\x07");
     }
 }

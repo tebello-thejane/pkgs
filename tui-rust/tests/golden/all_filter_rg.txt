@@ -1,0 +1,30 @@
+ pkgs   All 499   Recent 7d 33   Diff   Dups                                                               ● live 18:21
+ / rg                                                                                                54 of 499 packages
+╭ Sources ─────────────╮╭ Packages ─────────────────────────────────────────────────────────────────────── sort name ▲ ╮
+│ 1 ● apt       351    ││  NAME ▲                              VERSION           SOURCE    INSTALLED    PATH           │
+│ 2 ● snap       26    ││▌ ripgrep  rg                         15.1.0-1          apt       10mo ago     /usr/bin/rg   ┃│
+│ 3 ● flatpak     5    ││  gdal-bin  rgb2pct.py                3.8.4+dfsg-3ubu…  apt       4mo ago      …dal2tiles.py ┃│
+│ 4 ● brew        4    ││  grep  rgrep                         3.11-4build1      apt       1y ago       …sr/bin/egrep ││
+│ 5 ● cargo      15    ││  bootimage  cargo-bootimage          0.10.3            cargo     2y ago       …in/bootimage ││
+│ 6 ● uv          6    ││  dpkg-dev  dpkg-mergechangelogs      1.22.6ubuntu6.6   apt       4mo ago      …architecture ││
+│ 7 ● npm        18    ││  findutils  xargs                    4.9.0-5build1     apt       1y ago       /usr/bin/find ││
+│ 8 ● pnpm        0    ││  forgit                              26.09.1           brew      3h ago       …n/git-forgit ││
+│ 9 ● go          0    ││  lvm2  vgmerge                       2.03.16-3ubuntu…  apt       1y ago       …r/sbin/fsadm ││
+│ 0 ● pipx        –    ││  openssh-client  ssh-argv0           1:9.6p1-3ubuntu…  apt       17d ago      /usr/bin/scp  ││
+│   ● webi       10    ││  org.freedesktop.Platform.GL.Debug…  –                 flatpak   –            …ault/current ││
+│   ● loose      64    ││  org.freedesktop.Platform.GL.defau…  24.0.7            flatpak   –            …ault/current ││
+│                      ││  org.freedesktop.Platform.openh264   2.1.0             flatpak   –            …h264/current ││
+│                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+│                      │╭ Details ─────────────────────────────────────────────────────────────────────────────────────╮
+│                      ││ ripgrep 15.1.0-1 · apt · system · requested                                                  │
+│                      ││ installed   14 Nov 2025 16:03 · 10mo ago  (mtime:/var/lib/dpkg/info/ripgrep.list)            │
+│                      ││ path        /usr/bin/rg                                                                      │
+│                      ││ bins        rg                                                                               │
+│                      ││  x  remove  sudo apt remove ripgrep                                                          │
+│                      ││  u  upgrade sudo apt install --only-upgrade ripgrep                                          │
+│                      ││  i  info    apt show ripgrep                                                                 │
+│                      ││ extra       arch: amd64                                                                      │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ 1 of 54 · sort name · all                                                         enter  keep   esc  clear   ↑↓  move

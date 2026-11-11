@@ -1,0 +1,30 @@
+ pkgs   All 9   Recent 7d 2   Diff   Dups 4                                                                                                                  ● live 15:40
+ / filter by name or command                                                                                                                                   9 packages
+╭ Sources ─────────────╮╭ Packages ─────────────────────────────────────────────────────────────── sort name ▲ ╮╭ Details ───────────────────────────────────────────────╮
+│ 1 ● apt         3    ││  NAME ▲           VERSION    SOURCE    INSTALLED    PATH                             ││ zoxide – · loose · user · requested                    │
+│ 2 ● snap        1    ││  ekphos           0.50.20    cargo     7h ago       ~/.cargo/bin/ekphos              ││ installed   1 Mar 2025 12:00 · 1y ago                  │
+│ 3 ● brew        1    ││  fzf ◇            0.74.4     brew      53d ago      …ome/linuxbrew/.linuxbrew/bin/fzf││ basis       mtime:~/.local/bin/zoxide                  │
+│ 4 ● cargo       2    ││  fzf ◆            –          loose     1y ago       ~/.local/bin/fzf                 ││ path        ~/.local/bin/zoxide                        │
+│ 5 ● pipx        –    ││  glow ◆           2.1.0      snap      6d ago       /snap/bin/glow                   ││ bins        zoxide                                     │
+│ 6 ● loose       2    ││  haskell-stack ◇  2.9.3.1-1  apt       1y ago       /usr/bin/stack                   ││                                                        │
+│                      ││  libgmp10         2:6.3.0    apt       1y ago       –                                ││  x  remove  rm -- '/home/wsl/.local/bin/zoxide'        │
+│                      ││  ripgrep          15.1.0-1   apt       10mo ago     /usr/bin/rg                      ││  u  upgrade –                                          │
+│                      ││  zoxide ◇         0.9.9      cargo     3mo ago      ~/.cargo/bin/zoxide              ││  i  info    file '/home/wsl/.local/bin/zoxide'         │
+│                      ││▌ zoxide ◆         –          loose     1y ago       ~/.local/bin/zoxide              ││                                                        │
+│                      ││                                                                                      ││ ◇ zoxide runs ~/.local/bin/zoxide (loose)              │
+│                      ││                                                                                      ││   also cargo 0.9.9 ~/.cargo/bin/zoxide, shadowed       │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││ kind        elf                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+│                      ││                                                                                      ││                                                        │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────╯
+ 9 of 9 · sort name · all                                ?  help   /  filter   x  remove   u  upgrade   n  recent   d  diff   D  dups 4   s  sort   r  refresh   q  quit

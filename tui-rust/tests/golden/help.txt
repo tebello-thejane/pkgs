@@ -1,0 +1,34 @@
+ pkgs   All 499   Recent 7d 33   Diff   Dups                                                               ● live 18:21
+ / filter by name or command                                                                               499 packages
+╭ Sources ─────────────╮╭ Packages ─────────────────────────────────────────────────────────────────────── sort name ▲ ╮
+│ 1 ● apt       351    ││  NAME ▲                              VERSION           SOURCE    INSTALLED    PATH           │
+│ 2 ● snap       26    ││▌ @agentclientprotocol/claude-agent…  0.42.0            npm       3mo ago      …de-agent-acp ┃│
+│ 3 ● flatpak     ╭ Keys ────────────────────────────────────────────────────────────────────────────╮  …kilocode/cli ││
+│ 4 ● brew        │ Move                                     Views                                   │  …coding-agent ││
+│ 5 ● cargo      1│  j k ↓ ↑    down, up                      n  N       recent, cycle its window    │  …nshellisense ││
+│ 6 ● uv          │  g G        first, last                   d          diff since newest snapshot  │  …i-web-search ││
+│ 7 ● npm        1│  PgDn PgUp  page                          Esc        back to all                 │  …ude-code-acp ││
+│ 8 ● pnpm        │  ^d ^u      half a page                   D          duplicate commands          │  /usr/bin/ack  ││
+│ 9 ● go          │  Enter      show or hide details          [ ]        previous, next view         │  /usr/bin/adb  ││
+│ 0 ● pipx        │                                                                                  │  …sbin/adduser ││
+│   ● webi       1│ Find                                     Copy to the clipboard                   │  …al/bin/agent ││
+│   ● loose      6│  /          filter by name or command     x          remove command              │  …n/agentwatch ││
+│                 │  Esc        clear filter, back to all     u          upgrade command             │  …al/bin/aider ││
+│                 │  ↑ ↓        move while typing             i          info command                │  …ider-install ││
+│                 │  s  o       next sort key, reverse it     y  Y       path, name                  │  …armor_parser ││
+│                 │                                                                                  │  /usr/bin/apt  ││
+│                 │ Sources                                  Other                                   │  –             ││
+│                 │  1-9 0      toggle the nth source         r          refresh from pkgs           │─────────────────╯
+│                 │  Tab ←      focus the list                w          write a snapshot            │─────────────────╮
+│                 │  Space      toggle the focused source     ?          this help                   │                 │
+│                 │  Enter      only the focused source       q          quit                        │b/node_modules/@a│
+│                 │  a  S       all on, hide the list                                                │/claude-agent-acp│
+│                 │                                                                                  │                 │
+│                 │ The copy keys put a command on the clipboard. Nothing is ever run.               │                 │
+│                 │ clipboard recorder   pkgs ~/.local/bin/pkgs   pkgs-tui 0.2.0                     │                 │
+│                 ╰────────────────────────────────────────────────────────────────── any key closes ╯                 │
+│                      ││ extra       root: ~/.local/opt/node-v24.11.1/lib/node_modules                                │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ 1 of 499 · sort name · all               ?  help   /  filter   x  remove   u  upgrade   n  recent   d  diff   s  sort

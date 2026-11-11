@@ -1,112 +1,135 @@
-//! Persisted UI state (SPEC-tui §7): sort per view, sidebar visibility,
-//! recent window. Optional; missing or corrupt files are ignored.
+//! The optional state file, `$XDG_STATE_HOME/pkgs-tui/state.toml` (SPEC-tui §7).
+//!
+//! It keeps the sort per view, the sidebar and details visibility and the recent window.
+//! A missing or corrupt file is ignored. The keys `sidebar`, `recent_window` and `[sort]`
+//! are shared with the Python TUI; `details` and `[reverse]` are this TUI's own, and the
+//! Python reader skips them.
 
-use crate::sort::SortKey;
-use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RecentWindow {
-    #[serde(rename = "1h")]
-    H1,
-    #[serde(rename = "24h")]
-    H24,
-    #[serde(rename = "7d")]
-    D7,
-    #[serde(rename = "30d")]
-    D30,
-    All,
+use crate::sort::SortKey;
+use crate::timefmt::Window;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ViewSort {
+    pub key: SortKey,
+    pub reverse: bool,
 }
 
-impl RecentWindow {
-    pub fn next(self) -> Self {
-        match self {
-            RecentWindow::H1 => RecentWindow::H24,
-            RecentWindow::H24 => RecentWindow::D7,
-            RecentWindow::D7 => RecentWindow::D30,
-            RecentWindow::D30 => RecentWindow::All,
-            RecentWindow::All => RecentWindow::H1,
-        }
-    }
-    pub fn label(self) -> &'static str {
-        match self {
-            RecentWindow::H1 => "1h",
-            RecentWindow::H24 => "24h",
-            RecentWindow::D7 => "7d",
-            RecentWindow::D30 => "30d",
-            RecentWindow::All => "all",
-        }
-    }
-    pub fn seconds(self) -> Option<i64> {
-        match self {
-            RecentWindow::H1 => Some(3_600),
-            RecentWindow::H24 => Some(86_400),
-            RecentWindow::D7 => Some(7 * 86_400),
-            RecentWindow::D30 => Some(30 * 86_400),
-            RecentWindow::All => None,
+impl ViewSort {
+    const fn new(key: SortKey) -> ViewSort {
+        ViewSort {
+            key,
+            reverse: false,
         }
     }
 }
 
-impl std::str::FromStr for RecentWindow {
-    type Err = String;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "1h" => Ok(RecentWindow::H1),
-            "24h" => Ok(RecentWindow::H24),
-            "7d" => Ok(RecentWindow::D7),
-            "30d" => Ok(RecentWindow::D30),
-            "all" => Ok(RecentWindow::All),
-            o => Err(format!("unknown window {o:?} (1h|24h|7d|30d|all)")),
-        }
-    }
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiState {
+    pub sidebar: bool,
+    pub details: bool,
+    pub recent_window: Window,
+    pub sort_all: ViewSort,
+    pub sort_recent: ViewSort,
+    pub sort_diff: ViewSort,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct State {
-    pub sort_all: SortKey,
-    pub sort_recent: SortKey,
-    pub sort_diff: SortKey,
-    pub sidebar_visible: bool,
-    pub recent_window: RecentWindow,
-}
-
-impl Default for State {
+impl Default for UiState {
     fn default() -> Self {
-        State {
-            sort_all: SortKey::Name,
-            sort_recent: SortKey::Installed,
-            sort_diff: SortKey::Source,
-            sidebar_visible: true,
-            recent_window: RecentWindow::D7,
+        UiState {
+            sidebar: true,
+            details: true,
+            recent_window: Window::D7,
+            sort_all: ViewSort::new(SortKey::Name),
+            sort_recent: ViewSort::new(SortKey::Installed),
+            sort_diff: ViewSort::new(SortKey::Source),
         }
     }
 }
 
-impl State {
-    pub fn path() -> Option<PathBuf> {
-        let base = std::env::var_os("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| dirs::home_dir().map(|h| h.join(".local/state")))?;
-        Some(base.join("pkgs-tui").join("state.toml"))
-    }
+/// Where the state file lives, from `XDG_STATE_HOME` or `HOME`.
+pub fn state_path(xdg_state_home: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
+    let base = match xdg_state_home.filter(|s| !s.is_empty()) {
+        Some(dir) => PathBuf::from(dir),
+        None => PathBuf::from(home.filter(|s| !s.is_empty())?)
+            .join(".local")
+            .join("state"),
+    };
+    Some(base.join("pkgs-tui").join("state.toml"))
+}
 
-    pub fn load(path: &Path) -> State {
-        std::fs::read_to_string(path)
-            .ok()
-            .and_then(|t| toml::from_str(&t).ok())
-            .unwrap_or_default()
+/// Read state from TOML text. Anything unreadable falls back to the default, field by field.
+pub fn parse(text: &str) -> UiState {
+    let mut state = UiState::default();
+    let Ok(table) = text.parse::<toml::Table>() else {
+        return state;
+    };
+    if let Some(b) = table.get("sidebar").and_then(|v| v.as_bool()) {
+        state.sidebar = b;
     }
-
-    pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+    if let Some(b) = table.get("details").and_then(|v| v.as_bool()) {
+        state.details = b;
+    }
+    if let Some(w) = table
+        .get("recent_window")
+        .and_then(|v| v.as_str())
+        .and_then(Window::parse)
+    {
+        state.recent_window = w;
+    }
+    let sort = table.get("sort").and_then(|v| v.as_table());
+    let reverse = table.get("reverse").and_then(|v| v.as_table());
+    for (name, slot) in [
+        ("all", &mut state.sort_all),
+        ("recent", &mut state.sort_recent),
+        ("diff", &mut state.sort_diff),
+    ] {
+        if let Some(key) = sort
+            .and_then(|t| t.get(name))
+            .and_then(|v| v.as_str())
+            .and_then(SortKey::parse)
+        {
+            slot.key = key;
         }
-        let body = toml::to_string(self).map_err(std::io::Error::other)?;
-        std::fs::write(path, body)
+        if let Some(r) = reverse.and_then(|t| t.get(name)).and_then(|v| v.as_bool()) {
+            slot.reverse = r;
+        }
     }
+    state
+}
+
+pub fn render(state: &UiState) -> String {
+    format!(
+        "sidebar = {}\ndetails = {}\nrecent_window = \"{}\"\n\n[sort]\nall = \"{}\"\nrecent = \"{}\"\ndiff = \"{}\"\n\n[reverse]\nall = {}\nrecent = {}\ndiff = {}\n",
+        state.sidebar,
+        state.details,
+        state.recent_window.as_str(),
+        state.sort_all.key.as_str(),
+        state.sort_recent.key.as_str(),
+        state.sort_diff.key.as_str(),
+        state.sort_all.reverse,
+        state.sort_recent.reverse,
+        state.sort_diff.reverse,
+    )
+}
+
+pub fn load(path: &Path) -> UiState {
+    match std::fs::read_to_string(path) {
+        Ok(text) => parse(&text),
+        Err(_) => UiState::default(),
+    }
+}
+
+/// Write the file through a sibling temporary and a rename, so a crash never leaves half
+/// a file for the next start to ignore.
+pub fn save(path: &Path, state: &UiState) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_extension("toml.tmp");
+    std::fs::write(&tmp, render(state))?;
+    std::fs::rename(&tmp, path)
 }
 
 #[cfg(test)]
@@ -114,48 +137,65 @@ mod tests {
     use super::*;
 
     #[test]
-    fn window_cycle_and_seconds() {
-        assert_eq!(RecentWindow::H1.next(), RecentWindow::H24);
-        assert_eq!(RecentWindow::All.next(), RecentWindow::H1);
-        assert_eq!(RecentWindow::D7.seconds(), Some(7 * 86_400));
-        assert_eq!(RecentWindow::All.seconds(), None);
-        assert_eq!("24h".parse::<RecentWindow>(), Ok(RecentWindow::H24));
-        assert!("2w".parse::<RecentWindow>().is_err());
+    fn round_trip() {
+        let state = UiState {
+            sidebar: false,
+            details: false,
+            recent_window: Window::D30,
+            sort_all: ViewSort {
+                key: SortKey::Version,
+                reverse: true,
+            },
+            sort_recent: ViewSort::new(SortKey::Name),
+            sort_diff: ViewSort::new(SortKey::Installed),
+        };
+        assert_eq!(parse(&render(&state)), state);
     }
 
     #[test]
-    fn round_trips_through_toml() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("nested/state.toml");
-        let s = State { sort_all: SortKey::Installed, sidebar_visible: false, recent_window: RecentWindow::H1, ..State::default() };
-        s.save(&p).unwrap();
-        assert_eq!(State::load(&p), s);
+    fn reads_the_python_tui_file() {
+        let text = "sidebar = true\nrecent_window = \"all\"\n\n[sort]\nall = \"name\"\nrecent = \"installed\"\ndiff = \"source\"\n";
+        let state = parse(text);
+        assert_eq!(state.recent_window, Window::All);
+        assert_eq!(state.sort_diff.key, SortKey::Source);
+        assert!(state.details, "absent key keeps its default");
     }
 
     #[test]
-    fn missing_or_corrupt_is_default() {
-        let dir = tempfile::tempdir().unwrap();
-        assert_eq!(State::load(&dir.path().join("nope.toml")), State::default());
-        let bad = dir.path().join("bad.toml");
-        std::fs::write(&bad, "sort_all = 17\n[[[").unwrap();
-        assert_eq!(State::load(&bad), State::default());
+    fn corrupt_or_wrongly_typed_input_falls_back() {
+        assert_eq!(parse("this is [not toml"), UiState::default());
+        let state = parse("sidebar = \"yes\"\nrecent_window = \"2w\"\n[sort]\nall = \"size\"\n");
+        assert_eq!(state, UiState::default());
     }
 
     #[test]
-    fn partial_file_fills_defaults() {
-        let dir = tempfile::tempdir().unwrap();
-        let p = dir.path().join("s.toml");
-        std::fs::write(&p, "sidebar_visible = false\n").unwrap();
-        let s = State::load(&p);
-        assert!(!s.sidebar_visible);
-        assert_eq!(s.sort_all, SortKey::Name);
+    fn path_prefers_xdg_state_home() {
+        assert_eq!(
+            state_path(Some("/x/state"), Some("/home/u")),
+            Some(PathBuf::from("/x/state/pkgs-tui/state.toml"))
+        );
+        assert_eq!(
+            state_path(None, Some("/home/u")),
+            Some(PathBuf::from("/home/u/.local/state/pkgs-tui/state.toml"))
+        );
+        assert_eq!(
+            state_path(Some(""), Some("/home/u")),
+            Some(PathBuf::from("/home/u/.local/state/pkgs-tui/state.toml"))
+        );
+        assert_eq!(state_path(None, None), None);
     }
 
     #[test]
-    fn path_honours_xdg_state_home() {
-        let dir = tempfile::tempdir().unwrap();
-        unsafe { std::env::set_var("XDG_STATE_HOME", dir.path()); }
-        assert_eq!(State::path(), Some(dir.path().join("pkgs-tui/state.toml")));
-        unsafe { std::env::remove_var("XDG_STATE_HOME"); }
+    fn save_then_load() {
+        let dir = std::env::temp_dir().join(format!("pkgs-tui-state-{}", std::process::id()));
+        let path = dir.join("nested").join("state.toml");
+        let state = UiState {
+            sidebar: false,
+            ..UiState::default()
+        };
+        save(&path, &state).unwrap();
+        assert_eq!(load(&path), state);
+        assert_eq!(load(&dir.join("absent.toml")), UiState::default());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

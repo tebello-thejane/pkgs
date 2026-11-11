@@ -1,42 +1,46 @@
-//! Serde types for the pkgs JSON contract (SPEC-pkgs.md §6, schema 1).
+//! The pkgs JSON contract (SPEC-pkgs §6, schema 1), as this TUI reads it.
+//!
+//! Every field pkgs may add later is optional here: `instance_id`, `run_id` and
+//! `duplicates` are in the spec but not in every pkgs build, and absence must never
+//! fail a parse.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Map, Value};
 
-pub const SCHEMA: u32 = 1;
+/// The only schema this TUI speaks.
+pub const SCHEMA: u64 = 1;
 
-/// Identity of a row everywhere: `(source, instance_id)` (SPEC-tui §12,
-/// SPEC-pkgs §6.2). The second part is read from the record's `instance_id`
-/// field; pkgs (newer than `f504b75`+Task 4) emits it in every record. Until
-/// today's pkgs and fixtures are recaptured, a record without the field falls
-/// back to derivation here — the same transitional state the Python TUI is in
-/// (follow-up review F03). That fallback is one function so removal is one edit.
-pub type Key = (String, String);
+fn yes() -> bool {
+    true
+}
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct Commands {
+    #[serde(default)]
     pub remove: Option<String>,
+    #[serde(default)]
     pub upgrade: Option<String>,
+    #[serde(default)]
     pub info: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct Package {
     pub name: String,
     #[serde(default)]
     pub version: Option<String>,
     pub source: String,
-    #[serde(default = "default_scope")]
-    pub scope: String,
+    #[serde(default)]
+    pub scope: Option<String>,
     #[serde(default)]
     pub path: Option<String>,
     #[serde(default)]
     pub bins: Vec<String>,
     #[serde(default)]
     pub installed_at: Option<String>,
-    #[serde(default = "default_basis")]
-    pub installed_at_basis: String,
-    #[serde(default = "default_true")]
+    #[serde(default)]
+    pub installed_at_basis: Option<String>,
+    #[serde(default = "yes")]
     pub requested: bool,
     #[serde(default)]
     pub origin: Option<String>,
@@ -44,114 +48,65 @@ pub struct Package {
     pub commands: Commands,
     #[serde(default)]
     pub extra: Map<String, Value>,
-    /// Additive field, SPEC-pkgs §6.2. `None` in pre-Task-4 envelopes.
     #[serde(default)]
     pub instance_id: Option<String>,
 }
 
-fn default_scope() -> String { "user".to_string() }
-fn default_basis() -> String { "unknown".to_string() }
-fn default_true() -> bool { true }
-
-/// Transitional derivation, to be dropped once every source of data carries
-/// the emitted `instance_id` (SPEC-pkgs §6.2; review F03).
-fn derive_instance_id(p: &Package) -> String {
-    let get = |k: &str| p.extra.get(k).and_then(Value::as_str).map(str::to_string);
-    if p.source == "flatpak" {
-        return format!("{}/{}", get("installation").unwrap_or_else(|| "?".to_string()),
-            get("ref").unwrap_or_else(|| p.name.clone()));
-    }
-    if p.source == "loose" {
-        return p.path.clone().unwrap_or_else(|| p.name.clone());
-    }
-    if p.source == "apt" {
-        return get("arch").map(|a| format!("{}:{a}", p.name)).unwrap_or_else(|| p.name.clone());
-    }
-    p.name.clone()
+/// Identity of one installed instance: `(source, instance_id)` (SPEC-pkgs §6.2).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RowKey {
+    pub source: String,
+    pub id: String,
 }
 
 impl Package {
-    pub fn key(&self) -> Key {
-        (self.source.clone(),
-         self.instance_id.clone().unwrap_or_else(|| derive_instance_id(self)))
+    /// The row's identity. pkgs supplies `instance_id`; the TUI never derives it. A pkgs
+    /// build that predates the field gets an opaque key instead: the name, the path and
+    /// the whole `extra` object as text. It encodes no adapter rule, it is used only to
+    /// keep the selection across a refresh, and `extra` is in it because two Flatpak
+    /// refs can share a name and a path and differ only there.
+    pub fn key(&self) -> RowKey {
+        let id = match &self.instance_id {
+            Some(id) => id.clone(),
+            None => format!(
+                "{}\u{1f}{}\u{1f}{}",
+                self.name,
+                self.path.as_deref().unwrap_or(""),
+                serde_json::to_string(&self.extra).unwrap_or_default()
+            ),
+        };
+        RowKey {
+            source: self.source.clone(),
+            id,
+        }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct Source {
     pub id: String,
-    pub label: String,
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default = "yes")]
     pub available: bool,
-    #[serde(default = "default_true")]
+    #[serde(default = "yes")]
     pub enabled: bool,
     #[serde(default)]
-    pub count: u64,
+    pub count: Option<u64>,
     #[serde(default)]
-    pub duration_ms: u64,
+    pub duration_ms: Option<u64>,
     #[serde(default)]
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Envelope {
-    pub schema: u32,
-    pub generated_at: String,
-    #[serde(default)]
-    pub host: Option<String>,
-    #[serde(default)]
-    pub pkgs_version: Option<String>,
-    /// Additive field, SPEC-pkgs §6.1. `None` in pre-run-store envelopes.
-    #[serde(default)]
-    pub run_id: Option<String>,
-    #[serde(default)]
-    pub options: Map<String, Value>,
-    pub sources: Vec<Source>,
-    pub packages: Vec<Package>,
-    /// Additive field, SPEC-pkgs §6.6. `None` means "not computed", never
-    /// "no duplicates" (SPEC-tui §4 item 7).
-    #[serde(default)]
-    pub duplicates: Option<Duplicates>,
-}
-
-/// One line of `pkgs list --jsonl` (SPEC-pkgs §6.5). Unknown event kinds are
-/// ignored by the reader (SPEC-pkgs §6.5; review F02), which is why `pkgs.rs`
-/// parses into a [`Value`] first and only known kinds are deserialised here.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "event", rename_all = "lowercase")]
-pub enum JsonlEvent {
-    Start { schema: u32, generated_at: String, sources: Vec<Source> },
-    Source { source: Source, packages: Vec<Package> },
-    End { exit: i32, #[serde(default)] duplicates: Option<Duplicates> },
-}
-
-/// `Duplicates` object, SPEC-pkgs §6.6.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Duplicates {
-    #[serde(default)]
-    pub path: Vec<String>,
-    #[serde(default = "default_true")]
-    pub complete: bool,
-    #[serde(default)]
-    pub groups: Vec<DuplicateGroup>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DuplicateGroup {
-    pub command: String,
-    #[serde(default)]
-    pub runs: Option<String>,
-    #[serde(default)]
-    pub copies: Vec<DupCopy>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct DupCopy {
     pub path: String,
     #[serde(default)]
     pub also_via: Vec<String>,
     pub state: String,
     #[serde(default)]
-    pub path_index: Option<usize>,
+    pub path_index: Option<u64>,
     #[serde(default)]
     pub source: Option<String>,
     #[serde(default)]
@@ -163,21 +118,106 @@ pub struct DupCopy {
 }
 
 impl DupCopy {
-    pub fn key(&self) -> Option<Key> {
-        Some((self.source.clone()?, self.instance_id.clone()?))
+    /// `runs` is the only state that is not hidden (`shadowed`, `off-path`).
+    pub fn runs(&self) -> bool {
+        self.state == "runs"
+    }
+
+    /// The owning package's identity, when an adapter owns this copy.
+    pub fn owner(&self) -> Option<RowKey> {
+        Some(RowKey {
+            source: self.source.clone()?,
+            id: self.instance_id.clone()?,
+        })
     }
 }
 
-/// `pkgs diff --json` (SPEC-pkgs §5.5).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct DiffChanged {
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct DupGroup {
+    pub command: String,
+    #[serde(default)]
+    pub runs: Option<String>,
+    #[serde(default)]
+    pub copies: Vec<DupCopy>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct Duplicates {
+    #[serde(default)]
+    pub path: Vec<String>,
+    #[serde(default = "yes")]
+    pub complete: bool,
+    #[serde(default)]
+    pub groups: Vec<DupGroup>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct Envelope {
+    pub schema: u64,
+    #[serde(default)]
+    pub generated_at: Option<String>,
+    #[serde(default)]
+    pub host: Option<String>,
+    #[serde(default)]
+    pub pkgs_version: Option<String>,
+    #[serde(default)]
+    pub run_id: Option<String>,
+    #[serde(default)]
+    pub sources: Vec<Source>,
+    #[serde(default)]
+    pub packages: Vec<Package>,
+    #[serde(default)]
+    pub duplicates: Option<Duplicates>,
+}
+
+/// One line of `pkgs list --jsonl` (SPEC-pkgs §6.5).
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(tag = "event", rename_all = "lowercase")]
+pub enum StreamEvent {
+    Start {
+        schema: u64,
+        #[serde(default)]
+        generated_at: Option<String>,
+        #[serde(default)]
+        run_id: Option<String>,
+        #[serde(default)]
+        sources: Vec<Source>,
+    },
+    Source {
+        source: Source,
+        #[serde(default)]
+        packages: Vec<Package>,
+    },
+    End {
+        #[serde(default)]
+        exit: i32,
+        #[serde(default)]
+        duplicates: Option<Duplicates>,
+    },
+    /// An event kind added after this TUI was written. Ignored, as the contract allows.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct Changed {
     pub before: Package,
     pub after: Package,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct DiffEnvelope {
-    pub schema: u32,
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct Unobserved {
+    pub source: String,
+    #[serde(default)]
+    pub baseline: Option<String>,
+    #[serde(default)]
+    pub current: Option<String>,
+}
+
+/// `pkgs diff --json` (SPEC-pkgs §5.5).
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub struct Diff {
+    pub schema: u64,
     #[serde(default)]
     pub baseline: Option<String>,
     #[serde(default)]
@@ -185,95 +225,283 @@ pub struct DiffEnvelope {
     #[serde(default)]
     pub removed: Vec<Package>,
     #[serde(default)]
-    pub changed: Vec<DiffChanged>,
+    pub changed: Vec<Changed>,
+    #[serde(default)]
+    pub unobserved: Vec<Unobserved>,
+    #[serde(default)]
+    pub scope_changed: Map<String, Value>,
 }
 
 /// `pkgs snapshot --json` (SPEC-pkgs §5.5).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct SnapshotResult {
-    pub schema: u32,
+    #[serde(default)]
+    pub schema: Option<u64>,
     pub id: String,
     #[serde(default)]
     pub path: Option<String>,
+    #[serde(default)]
+    pub packages: Option<u64>,
+    #[serde(default = "yes")]
+    pub complete: bool,
+    #[serde(default)]
+    pub errors: Map<String, Value>,
+}
+
+/// Why a document from pkgs could not be used.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ParseError {
+    /// The document names a schema other than [`SCHEMA`].
+    Schema(u64),
+    /// Not JSON, or not the documented shape.
+    Malformed(String),
+}
+
+fn schema_of(value: &Value) -> Option<u64> {
+    value.get("schema").and_then(Value::as_u64)
+}
+
+fn check_schema(value: &Value) -> Result<(), ParseError> {
+    match schema_of(value) {
+        Some(SCHEMA) => Ok(()),
+        Some(other) => Err(ParseError::Schema(other)),
+        None => Err(ParseError::Malformed("no schema field".into())),
+    }
+}
+
+fn hex4(bytes: &[u8]) -> Option<u16> {
+    u16::from_str_radix(std::str::from_utf8(bytes).ok()?, 16).ok()
+}
+
+/// Replace every unpaired surrogate escape with the escape for U+FFFD.
+///
+/// pkgs is Python, and Python writes a file-name byte that is not UTF-8 as a lone
+/// surrogate (`caf\udce9`). That is what pkgs really saw, but no JSON parser can put it
+/// in a string, and one such file would otherwise fail the whole run. The record is kept
+/// and the byte shows as U+FFFD; [`crate::app`] refuses to copy text that holds one.
+pub fn repair_surrogates(text: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    if !text.contains("\\ud") && !text.contains("\\uD") {
+        return Cow::Borrowed(text);
+    }
+    let low = |unit: u16| (0xDC00..0xE000).contains(&unit);
+    let b = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'\\' {
+            i += 1;
+            continue;
+        }
+        // An escape. Anything but `\uXXXX` is two bytes, an escaped backslash included.
+        let unit = match (b.get(i + 1), b.get(i + 2..i + 6).and_then(hex4)) {
+            (Some(b'u'), Some(unit)) => unit,
+            _ => {
+                i += 2;
+                continue;
+            }
+        };
+        let high = (0xD800..0xDC00).contains(&unit);
+        if high
+            && b.get(i + 6) == Some(&b'\\')
+            && b.get(i + 7) == Some(&b'u')
+            && b.get(i + 8..i + 12).and_then(hex4).is_some_and(low)
+        {
+            i += 12;
+            continue;
+        }
+        if high || low(unit) {
+            out.push_str(&text[copied..i]);
+            out.push_str("\\ufffd");
+            copied = i + 6;
+        }
+        i += 6;
+    }
+    if copied == 0 {
+        return Cow::Borrowed(text);
+    }
+    out.push_str(&text[copied..]);
+    Cow::Owned(out)
+}
+
+fn to_value(text: &str) -> Result<Value, ParseError> {
+    serde_json::from_str(&repair_surrogates(text)).map_err(|e| ParseError::Malformed(e.to_string()))
+}
+
+fn from_checked<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, ParseError> {
+    let value = to_value(text)?;
+    check_schema(&value)?;
+    serde_json::from_value(value).map_err(|e| ParseError::Malformed(e.to_string()))
+}
+
+/// Parse a `--json` envelope. The schema is checked before the shape, so a newer
+/// schema is reported as such and not as a malformed document.
+pub fn parse_envelope(text: &str) -> Result<Envelope, ParseError> {
+    from_checked(text)
+}
+
+pub fn parse_diff(text: &str) -> Result<Diff, ParseError> {
+    from_checked(text)
+}
+
+pub fn parse_snapshot(text: &str) -> Result<SnapshotResult, ParseError> {
+    serde_json::from_value(to_value(text)?).map_err(|e| ParseError::Malformed(e.to_string()))
+}
+
+/// Parse one `--jsonl` line. Only `start` carries a schema.
+pub fn parse_event(line: &str) -> Result<StreamEvent, ParseError> {
+    let value = to_value(line)?;
+    if value.get("event").and_then(Value::as_str) == Some("start") {
+        check_schema(&value)?;
+    }
+    serde_json::from_value(value).map_err(|e| ParseError::Malformed(e.to_string()))
+}
+
+/// Flatten an `extra` value for the details pane: scalars as they are, lists joined.
+pub fn flat_value(value: &Value, none: &str) -> String {
+    match value {
+        Value::Null => none.into(),
+        Value::String(s) if s.is_empty() => none.into(),
+        Value::String(s) => s.clone(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::Array(items) if items.is_empty() => none.into(),
+        Value::Array(items) => items
+            .iter()
+            .map(|v| flat_value(v, none))
+            .collect::<Vec<_>>()
+            .join(", "),
+        Value::Object(map) => map
+            .iter()
+            .map(|(k, v)| format!("{k}={}", flat_value(v, none)))
+            .collect::<Vec<_>>()
+            .join(", "),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
-    fn fixture(name: &str) -> String {
-        let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tui-fixtures").join(name);
-        std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+    #[test]
+    fn package_without_instance_id_gets_an_opaque_key() {
+        let p: Package =
+            serde_json::from_str(r#"{"name":"fzf","source":"brew","path":"/x/fzf"}"#).unwrap();
+        assert_eq!(p.key().source, "brew");
+        assert_eq!(p.key().id, "fzf\u{1f}/x/fzf\u{1f}{}");
+        assert!(p.requested, "requested defaults to true");
     }
 
     #[test]
-    fn deserialises_full_envelope() {
-        let env: Envelope = serde_json::from_str(&fixture("envelope-full.json")).unwrap();
-        assert_eq!(env.schema, SCHEMA);
-        assert!(!env.sources.is_empty());
-        let ekphos = env.packages.iter().find(|p| p.name == "ekphos").expect("ekphos in fixture");
-        assert_eq!(ekphos.source, "cargo");
-        assert_eq!(ekphos.key(), ("cargo".to_string(), "ekphos".to_string()));
-        assert_eq!(ekphos.commands.remove.as_deref(), Some("cargo uninstall ekphos"));
+    fn package_with_instance_id_uses_it_verbatim() {
+        let p: Package = serde_json::from_str(
+            r#"{"name":"ack","source":"apt","instance_id":"ack:all","path":"/usr/bin/ack"}"#,
+        )
+        .unwrap();
+        assert_eq!(p.key().id, "ack:all");
     }
 
     #[test]
-    fn deserialises_with_unknown_fields() {
-        let txt = r#"{"name":"x","source":"snap","future_field":42,"commands":{"remove":"a","extra_cmd":"b"}}"#;
-        let p: Package = serde_json::from_str(txt).unwrap();
-        assert_eq!(p.scope, "user");
-        assert_eq!(p.installed_at_basis, "unknown");
-        assert!(p.requested);
-        assert!(p.bins.is_empty());
+    fn schema_is_checked_before_shape() {
+        let err = parse_envelope(r#"{"schema":2,"packages":"not a list"}"#).unwrap_err();
+        assert_eq!(err, ParseError::Schema(2));
+        let err = parse_event(r#"{"event":"start","schema":2,"sources":[]}"#).unwrap_err();
+        assert_eq!(err, ParseError::Schema(2));
     }
 
     #[test]
-    fn deserialises_jsonl_events() {
-        let lines: Vec<JsonlEvent> = fixture("jsonl-full.txt")
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("{l}: {e}")))
-            .collect();
-        assert!(matches!(lines.first(), Some(JsonlEvent::Start { schema: 1, .. })));
-        assert!(matches!(lines.last(), Some(JsonlEvent::End { exit: 0, duplicates: None })));
-        assert!(lines.iter().any(|e| matches!(e, JsonlEvent::Source { .. })));
+    fn events_parse_and_unknown_kinds_are_ignored() {
+        let start =
+            parse_event(r#"{"event":"start","schema":1,"run_id":"r1","sources":[{"id":"apt"}]}"#)
+                .unwrap();
+        match start {
+            StreamEvent::Start {
+                run_id, sources, ..
+            } => {
+                assert_eq!(run_id.as_deref(), Some("r1"));
+                assert!(sources[0].available && sources[0].enabled);
+                assert_eq!(sources[0].count, None);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            parse_event(r#"{"event":"end","exit":2}"#).unwrap(),
+            StreamEvent::End {
+                exit: 2,
+                duplicates: None
+            }
+        );
+        assert_eq!(
+            parse_event(r#"{"event":"progress","n":3}"#).unwrap(),
+            StreamEvent::Unknown
+        );
+        assert!(matches!(
+            parse_event("this is not json"),
+            Err(ParseError::Malformed(_))
+        ));
     }
 
     #[test]
-    fn deserialises_schema_2_start() {
-        let first = fixture("start-schema-2.txt").lines().next().unwrap().to_string();
-        let ev: JsonlEvent = serde_json::from_str(&first).unwrap();
-        assert!(matches!(ev, JsonlEvent::Start { schema: 2, .. }));
+    fn rows_that_differ_only_in_extra_get_different_fallback_keys() {
+        let twin = |r: &str| -> Package {
+            serde_json::from_str(&format!(
+                r#"{{"name":"org.freedesktop.Platform.GL.default","source":"flatpak","path":"/var/lib/flatpak/runtime/x/current","extra":{{"ref":"{r}"}}}}"#
+            ))
+            .unwrap()
+        };
+        assert_ne!(twin("x86_64/24.08").key(), twin("x86_64/24.08extra").key());
+        assert_eq!(twin("x86_64/24.08").key(), twin("x86_64/24.08").key());
     }
 
     #[test]
-    fn deserialises_diff_and_empty_envelope() {
-        let d: DiffEnvelope = serde_json::from_str(&fixture("diff-full.json")).unwrap();
-        assert_eq!(d.schema, SCHEMA);
-        let e: Envelope = serde_json::from_str(&fixture("envelope-empty.json")).unwrap();
-        assert!(e.packages.is_empty());
+    fn a_lone_surrogate_from_python_does_not_fail_the_parse() {
+        // What `json.dumps(os.fsdecode(b"caf\xe9"))` writes.
+        let line = r#"{"event":"source","source":{"id":"loose"},"packages":[{"name":"caf\udce9","source":"loose","path":"/x/caf\udce9"}]}"#;
+        match parse_event(line).unwrap() {
+            StreamEvent::Source { packages, .. } => {
+                assert_eq!(packages[0].name, "caf\u{fffd}");
+                assert_eq!(packages[0].path.as_deref(), Some("/x/caf\u{fffd}"));
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
-    fn instance_id_field_wins_over_derivation() {
-        // A flatpak record carrying an emitted instance_id must keep it.
-        let txt = r#"{"name":"app","source":"flatpak","instance_id":"system/app/x86_64/stable","extra":{"installation":"user","ref":"app/x86_64/stable"}}"#;
-        let p: Package = serde_json::from_str(txt).unwrap();
-        assert_eq!(p.key().1, "system/app/x86_64/stable");
-        // The same record without the field falls back to derivation.
-        let p2: Package = serde_json::from_str(r#"{"name":"app","source":"flatpak","extra":{"installation":"user","ref":"app/x86_64/stable"}}"#).unwrap();
-        assert_eq!(p2.key().1, "user/app/x86_64/stable");
+    fn surrogate_repair_touches_only_unpaired_escapes() {
+        let cases = [
+            (r#"plain text"#, r#"plain text"#),
+            (r#""\ud83d\ude00""#, r#""\ud83d\ude00""#),
+            (r#""\udce9""#, r#""\ufffd""#),
+            (r#""\ud83d""#, r#""\ufffd""#),
+            (r#""\ud83dx""#, r#""\ufffdx""#),
+            (r#""\ud83d\u0041""#, r#""\ufffd\u0041""#),
+            (r#""\ud83d\ud83d\ude00""#, r#""\ufffd\ud83d\ude00""#),
+            (r#""a\\udce9""#, r#""a\\udce9""#),
+            (r#""a\\\udce9""#, r#""a\\\ufffd""#),
+            (r#""\uDCE9 and \udce9""#, r#""\ufffd and \ufffd""#),
+            (r#""ends \ud"#, r#""ends \ud"#),
+            (r#""ends \"#, r#""ends \"#),
+        ];
+        for (input, want) in cases {
+            assert_eq!(repair_surrogates(input), want, "{input}");
+        }
+        let fixed = repair_surrogates(r#"{"a":"caf\udce9","b":"\ud83d\ude00"}"#);
+        let v: Value = serde_json::from_str(&fixed).unwrap();
+        assert_eq!(v["a"], "caf\u{fffd}");
+        assert_eq!(v["b"], "\u{1f600}");
     }
 
     #[test]
-    fn duplicates_object_round_trips() {
-        let txt = r#"{"path":["/a"],"complete":false,"groups":[{"command":"zoxide","runs":"/a/zoxide","copies":[
-            {"path":"/a/zoxide","also_via":[],"state":"runs","path_index":0,"source":"loose","instance_id":"/a/zoxide","name":"zoxide","version":null},
-            {"path":"/c/zoxide","also_via":["/b/zoxide"],"state":"off-path","path_index":null,"source":null,"instance_id":null,"name":"zoxide","version":"0.9.9"}]}]}"#;
-        let d: Duplicates = serde_json::from_str(txt).unwrap();
-        assert_eq!(d.groups[0].copies[0].key(), Some(("loose".into(), "/a/zoxide".into())));
-        assert_eq!(d.groups[0].copies[1].key(), None);
-        serde_json::to_string(&d).unwrap();
+    fn duplicates_default_to_complete() {
+        let d: Duplicates = serde_json::from_str(r#"{"groups":[]}"#).unwrap();
+        assert!(d.complete);
+    }
+
+    #[test]
+    fn extra_values_flatten() {
+        let v: Value = serde_json::from_str(r#"["a","b"]"#).unwrap();
+        assert_eq!(flat_value(&v, "-"), "a, b");
+        assert_eq!(flat_value(&Value::Null, "-"), "-");
     }
 }

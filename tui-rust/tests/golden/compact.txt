@@ -1,0 +1,20 @@
+ pkgs   All 499   Recent 7d 33   Diff   Dups             ● live 18:21
+ / filter by name or command                             499 packages
+╭ Packages ───────────────────────────────────────────── sort name ▲ ╮
+│  NAME ▲                   VERSION           SOURCE    INSTALLED    │
+│▌ @agentclientprotocol/c…  0.42.0            npm       3mo ago     ┃│
+│  @kilocode/cli            7.3.54            npm       2mo ago     ││
+│  @mariozechner/pi-codin…  0.70.0            npm       5mo ago     ││
+│  @microsoft/inshellisen…  0.0.1             npm       2mo ago     ││
+│  @ollama/pi-web-search    0.0.5             npm       5mo ago     ││
+│  @zed-industries/claude…  0.16.2            npm       3mo ago     ││
+│  ack                      3.7.0-1           apt       1y ago      ││
+│  adb                      1:34.0.4-1build3  apt       1y ago      ││
+│  adduser                  3.137ubuntu1      apt       1y ago      ││
+│  agent                    –                 loose     7mo ago     ││
+│  agentwatch-tui           0.1.0             cargo     3mo ago     ││
+│  aider-chat               0.86.1            uv        1y ago      ││
+│  aider-install            –                 loose     1y ago      ││
+│  apparmor                 4.0.1really4.0.…  apt       58d ago     ││
+╰────────────────────────────────────────────────────────────────────╯
+

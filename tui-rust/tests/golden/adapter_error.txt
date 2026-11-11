@@ -1,0 +1,30 @@
+ pkgs   All 499   Recent 7d 33   Diff   Dups                                                               ● live 18:21
+ / filter by name or command                                                                               499 packages
+╭ Sources ─────────────╮╭ Packages ─────────────────────────────────────────────────────────────────────── sort name ▲ ╮
+│ 1 ● apt       351    ││  NAME ▲                              VERSION           SOURCE    INSTALLED    PATH           │
+│ 2 ● snap       26 ✗  ││▌ @agentclientprotocol/claude-agent…  0.42.0            npm       3mo ago      …de-agent-acp ┃│
+│ 3 ● flatpak     5    ││  @kilocode/cli                       7.3.54            npm       2mo ago      …kilocode/cli ││
+│ 4 ● brew        4    ││  @mariozechner/pi-coding-agent       0.70.0            npm       5mo ago      …coding-agent ││
+│ 5 ● cargo      15    ││  @microsoft/inshellisense            0.0.1             npm       2mo ago      …nshellisense ││
+│ 6 ● uv          6    ││  @ollama/pi-web-search               0.0.5             npm       5mo ago      …i-web-search ││
+│ 7 ● npm        18    ││  @zed-industries/claude-code-acp     0.16.2            npm       3mo ago      …ude-code-acp ││
+│ 8 ● pnpm        0    ││  ack                                 3.7.0-1           apt       1y ago       /usr/bin/ack  ││
+│ 9 ● go          0    ││  adb                                 1:34.0.4-1build3  apt       1y ago       /usr/bin/adb  ││
+│ 0 ● pipx        –    ││  adduser                             3.137ubuntu1      apt       1y ago       …sbin/adduser ││
+│   ● webi       10    ││  agent                               –                 loose     7mo ago      …al/bin/agent ││
+│   ● loose      64    ││  agentwatch-tui                      0.1.0             cargo     3mo ago      …n/agentwatch ││
+│                      ││  aider-chat                          0.86.1            uv        1y ago       …al/bin/aider ││
+│                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+│                      │╭ Details ─────────────────────────────────────────────────────────────────────────────────────╮
+│                      ││ Snap · snap                                                                                  │
+│                      ││ state       failed                                                                           │
+│                      ││ packages    26                                                                               │
+│                      ││ took        4012 ms                                                                          │
+│                      ││ shown       yes                                                                              │
+│                      ││ error       snap list: exit 1: error: cannot communicate with server: timeout                │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+│                      ││                                                                                              │
+╰──────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────╯
+ 1 of 499 · sort name · all                            space  toggle   enter  only this   a  all   tab  back   ?  help
