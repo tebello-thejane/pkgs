@@ -1681,9 +1681,16 @@ def cmd_snapshot(args: argparse.Namespace, ctx: Context) -> int:
     return exit_code_for(sources)
 
 
+def _now() -> datetime:
+    """The wall clock, as a separate function: tests pin it here instead of
+    monkeypatching the C-level datetime type (review follow-up to the diff
+    baseline tests, 30 November 2026)."""
+    return datetime.now(LOCAL_TZ)
+
+
 def cmd_diff(args: argparse.Namespace, ctx: Context) -> int:
     snaps = list_snapshots()
-    now = datetime.now(LOCAL_TZ)
+    now = _now()
     base = pick_baseline(snaps, args.since, now)
     if base is None:
         if not snaps:

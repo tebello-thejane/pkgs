@@ -182,6 +182,12 @@ def test_cmd_diff_exit_3_without_snapshots(monkeypatch, tmp_path, capsys):
 
 def test_cmd_diff_names_oldest_when_window_too_old(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(pkgs, "LOCAL_TZ", TZ)
+    # Pin pkgs's clock like the pick_baseline tests do: the snapshot stamp is
+    # fixed in time, and its pass window must not depend on the wall clock
+    # (this test went red on 22 October 2026, when --since 30d began to
+    # include the frozen September snapshot; F-01).
+    monkeypatch.setattr(pkgs, "_now", lambda: NOW)
     pkgs.write_snapshot(env(), None, now=NOW - timedelta(days=1))
     monkeypatch.setattr(pkgs, "inventory", lambda ctx, on_source=None: ([], []))
     monkeypatch.setattr(pkgs, "write_cache", lambda e: None)
