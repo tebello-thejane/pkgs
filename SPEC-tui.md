@@ -36,6 +36,11 @@ The binary is called `pkgs-tui`. It is built from `tui-rust/target/release/pkgs-
 installed as the symlink `~/.local/bin/pkgs-tui`; no plan creates that symlink, the user
 does. It locates `pkgs` via PATH, overridable with `--pkgs-bin PATH` and `PKGS_BIN`.
 
+Bare `pkgs` is its entry point (SPEC-pkgs §5): pkgs execs `pkgs-tui`, passing itself as
+`--pkgs-bin`; every `pkgs` word that is not an implemented subcommand, `--json`/`--jsonl`,
+or `--config`/`--smoke` is this TUI's own command line, so `pkgs ekph` and
+`pkgs --tui ekph` start the same filtered browser.
+
 ## 4. Data flow
 
 ```

@@ -50,10 +50,26 @@ def test_cmd_cmd_outputs_and_exit_codes(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == {"name": "glow", "source": "snap", "action": "remove", "command": "sudo snap remove glow"}
 
 
-def test_main_routes_bare_invocation_to_list(monkeypatch):
-    # `pkgs` (no args) and `pkgs --json` both default to `pkgs list`. `pkgs <query>`
-    # does NOT — an unknown first argument is an argparse error, not a
-    # silently-filtered list. Filter via `pkgs list <query>`.
+def test_main_routes_bare_invocation_to_the_tui(monkeypatch):
+    # Bare `pkgs` and bare `pkgs list` are the TUI's entries (30 November
+    # 2026); the table needs an explicit mode: any of --json, --jsonl, QUERY,
+    # --sort, --cached, a named subcommand. A typo'd word is still an error,
+    # never a TUI filter.
+    self_bin = str(pathlib.Path(pkgs.__file__).resolve())
+    called = []
+
+    def fake_exec(args):
+        called.append(list(args))
+        raise SystemExit(0)  # stand-in: exec never returns
+
+    monkeypatch.setattr(pkgs, "_tui_exec", fake_exec)
+    with pytest.raises(SystemExit):
+        pkgs.main([])
+    assert called == [["--pkgs-bin", self_bin]]
+    with pytest.raises(SystemExit):
+        pkgs.main(["list"])
+    assert len(called) == 2
+
     seen = {}
 
     def fake_list(args, ctx):
@@ -62,19 +78,36 @@ def test_main_routes_bare_invocation_to_list(monkeypatch):
         return 0
 
     monkeypatch.setattr(pkgs, "cmd_list", fake_list)
-    assert pkgs.main([]) == 0 and seen["q"] == []
+    monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(list(a)))
     assert pkgs.main(["--json"]) == 0 and seen["json"] is True and seen["q"] == []
     assert pkgs.main(["list", "glow"]) == 0 and seen["q"] == ["glow"]
+    assert len(called) == 2  # `pkgs ekph` never reaches the TUI as a filter
 
 
-def test_main_rejects_unknown_subcommand():
-    # `pkgs ls` used to be silently treated as `pkgs list ls` (filter substring
-    # "ls"). That was a footgun; now argparse exits with code 2 on choice error.
+def test_main_forwards_bare_words_to_the_tui(monkeypatch):
+    # The front slot is the TUI's (30 November 2026): any words that are not a
+    # subcommand, --json/--jsonl, or --config/--smoke are the TUI's command
+    # line, typo'd or not. `pkgs ekph` filters; `pkgs --view recent` selects.
+    self_bin = str(pathlib.Path(pkgs.__file__).resolve())
+    called = []
+
+    def fake_exec(args):
+        called.append(list(args))
+        raise SystemExit(0)  # stand-in: exec never returns
+
+    monkeypatch.setattr(pkgs, "_tui_exec", fake_exec)
+    for argv, forwarded in ((["ls"], ["ls"]),
+                            (["ekph", "--view", "recent"], ["ekph", "--view", "recent"]),
+                            (["--config", "/c.toml", "--view", "recent"], ["--view", "recent"]),
+                            (["--no-cache", "--ascii"], ["--no-cache", "--ascii"])):
+        with pytest.raises(SystemExit):
+            pkgs.main(argv)
+        assert called[-1] == ["--pkgs-bin", self_bin, *forwarded]
+    # a subcommand's own bad arguments still exit 2 through argparse
+    monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(list(a)))
+    monkeypatch.setattr(pkgs, "cmd_list", lambda a, c: 0)
     with pytest.raises(SystemExit) as ei:
-        pkgs.main(["ls"])
-    assert ei.value.code == 2
-    with pytest.raises(SystemExit) as ei:
-        pkgs.main(["glow"])
+        pkgs.main(["list", "--sort", "zzz"])
     assert ei.value.code == 2
 
 
@@ -162,10 +195,68 @@ def test_sources_honours_source_filter(monkeypatch, capsys):
 def test_script_runs_end_to_end(tmp_path):
     cp = subprocess.run([str(SRC), "--version"], capture_output=True, text=True)
     assert cp.returncode == 0 and cp.stdout.strip() == f"pkgs {pkgs.VERSION}"
-    # point XDG_CACHE_HOME at a writable but empty dir; --cached must exit 3, not run adapters
+    # point XDG_CACHE_HOME at a writable but empty dir; --cached must exit 3, not run adapters.
+    # The subcommand word is required: bare `--cached` now belongs to the TUI (30 Nov 2026).
     env = {**__import__('os').environ, "XDG_CACHE_HOME": str(tmp_path)}
-    cp = subprocess.run([str(SRC), "--cached", "--json"], capture_output=True, text=True, env=env)
+    cp = subprocess.run([str(SRC), "list", "--cached", "--json"], capture_output=True, text=True, env=env)
     assert cp.returncode == 3, (cp.stdout, cp.stderr)
+
+
+def test_handoff_argv_passes_this_pkgs_as_pkgs_bin():
+    # `pkgs --tui` must leave the TUI driving the pkgs that launched it.
+    self_bin = str(pathlib.Path(pkgs.__file__).resolve())
+    assert pkgs._handoff_argv([]) == ["--pkgs-bin", self_bin]
+    args = ["ekph", "--view", "recent", "--pkgs-bin", "/other/pkgs"]
+    assert pkgs._handoff_argv(args) == ["--pkgs-bin", self_bin, *args]
+
+
+def test_handoff_tui_not_found_exits_1(monkeypatch, capsys):
+    monkeypatch.setattr(pkgs.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit) as ei:
+        pkgs._tui_exec(["--pkgs-bin", "/x"])
+    assert ei.value.code == 1
+    assert "pkgs-tui not found on PATH" in capsys.readouterr().err
+
+
+def test_handoff_execs_tui_with_forwarded_args(monkeypatch):
+    seen = {}
+
+    def fake_which(name):
+        assert name == "pkgs-tui"
+        return str(SRC)  # any path; never really executed
+
+    def fake_execvp(file, argv):
+        seen["file"], seen["argv"] = file, argv
+        raise SystemExit(0)  # stand-in: exec never returns
+
+    monkeypatch.setattr(pkgs.shutil, "which", fake_which)
+    monkeypatch.setattr(pkgs.os, "execvp", fake_execvp)
+    with pytest.raises(SystemExit):
+        pkgs.main(["--tui", "ekph", "--view", "recent"])
+    assert seen["file"] == str(SRC)
+    assert seen["argv"] == [str(SRC), "--pkgs-bin", str(pathlib.Path(pkgs.__file__).resolve()),
+                            "ekph", "--view", "recent"]
+
+
+def test_handoff_only_in_global_slot(monkeypatch):
+    # `pkgs list --tui` is not a hand-off: list's parser rejects --tui.
+    called = []
+    monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(a))
+    seen = {}
+
+    def fake_list(args, ctx):
+        seen["ran"] = True
+        return 0
+
+    monkeypatch.setattr(pkgs, "cmd_list", fake_list)
+    with pytest.raises(SystemExit) as ei:
+        pkgs.main(["list", "--tui"])
+    assert ei.value.code == 2 and called == [] and not seen
+    # globals before --tui are walked over: hand-off still happens after them;
+    # main() stops at the hand-off even if the exec stub returns
+    monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(a))
+    assert pkgs.main(["--config", "/tmp/c.toml", "--tui"]) == 0
+    assert called == [["--pkgs-bin", str(pathlib.Path(pkgs.__file__).resolve())]]
 
 
 if __name__ == "__main__":

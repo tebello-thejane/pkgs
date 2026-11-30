@@ -1891,9 +1891,16 @@ def build_parser() -> argparse.ArgumentParser:
         prog="pkgs", formatter_class=raw,
         description="One inventory over every package manager on this box: where each installed\n"
                     "program came from, when, and the command that removes or upgrades it.\n\n"
-                    "`pkgs` with no subcommand runs `pkgs list`, and so does `pkgs` followed only by\n"
-                    "`list` options: `pkgs --json` is `pkgs list --json`. A first word that is not a\n"
-                    "subcommand is an error; filter with `pkgs list WORD`.")
+                    "`pkgs` launches the pkgs-tui browser; its exit code is the TUI's. The\n"
+                    "subcommands are the plumbing: each prints text, or one JSON document with\n"
+                    "--json (--jsonl streams `list`). Everything else after `pkgs` is the TUI's\n"
+                    "command line: `pkgs ekph` filters, `pkgs --view recent` selects a view.\n"
+                    "--json, --jsonl, --config, --smoke, the subcommand names, -h and --version\n"
+                    "keep pkgs going instead, and only count in the front slot.\n\n"
+                    "`pkgs --tui [TUI-ARGS…]` is that hand-off made explicit: everything after\n"
+                    "--tui is the TUI's command line, and pkgs itself is passed as --pkgs-bin, so\n"
+                    "the TUI drives the pkgs that launched it; a later --pkgs-bin still wins. The\n"
+                    "--tui and its arguments only work at the front: `pkgs list --tui` errors.")
     p.add_argument("--version", action="version", version=f"pkgs {VERSION}")
     p.add_argument("--config", type=Path, default=None, metavar="FILE",
                    help="config file instead of $XDG_CONFIG_HOME/pkgs/config.toml; goes before the subcommand")
@@ -2019,6 +2026,27 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _handoff_argv(tui_args: list[str]) -> list[str]:
+    """The TUI command line built for `pkgs --tui TUI-ARGS…`.
+
+    pkgs puts itself first as --pkgs-bin, so the TUI drives the pkgs that
+    launched it rather than whichever copy happens to sit on PATH. Later
+    occurrences win in argparse, so a --pkgs-bin in TUI-ARGS still wins.
+    """
+    self_bin = str(Path(__file__).resolve())
+    return ["--pkgs-bin", self_bin, *tui_args]
+
+
+def _tui_exec(tui_args: list[str]) -> None:
+    """`pkgs --tui`: exec the TUI in place of pkgs. Never returns."""
+    tui = shutil.which("pkgs-tui")
+    if tui is None:
+        print("pkgs: pkgs-tui not found on PATH (build it under tui-rust/ and "
+              "symlink the release binary as pkgs-tui)", file=sys.stderr)
+        raise SystemExit(1)
+    os.execvp(tui, [tui, *tui_args])
+
+
 def _route_default(argv: list[str]) -> list[str]:
     """Insert `list` when no subcommand is given (§5 "Default subcommand").
 
@@ -2045,7 +2073,36 @@ def _route_default(argv: list[str]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = _route_default(list(sys.argv[1:] if argv is None else argv))
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # The front slot is the TUI's (30 November 2026): any words here that are
+    # not a subcommand, one of the plumbing formats (--json/--jsonl) or a pkgs
+    # global (--config, --smoke) are the TUI's command line, so `pkgs ekph`
+    # filters and `pkgs --view recent` selects a view. A --tui is accepted
+    # anywhere in the walk as the same hand-off made explicit. `pkgs list
+    # --tui` therefore reaches list's own parser, which rejects it.
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--tui":
+            _tui_exec(_handoff_argv(argv[i + 1:]))  # execs in place; never returns
+            return 0  # reached only if a test stub replaced _tui_exec
+        if a in ("--json", "--jsonl", "-h", "--help", "--version", "list", "which",
+                 "recent", "sources", "snapshot", "diff", "cmd"):
+            break  # pkgs's: routed by argparse below
+        if a == "--config" and i + 1 < len(argv):
+            i += 2
+        elif a.startswith("--config=") or a == "--smoke":
+            i += 1
+        else:
+            _tui_exec(_handoff_argv(argv[i:]))  # execs in place; never returns
+            return 0  # reached only if a test stub replaced _tui_exec
+    argv = _route_default(argv)
+    # The default entry is the TUI (30 November 2026): bare `pkgs` and bare
+    # `pkgs list` hand off instead of printing the table. Everything else --
+    # any flag, QUERY or named subcommand -- is plumbing and stays with pkgs.
+    if argv == ["list"]:
+        _tui_exec(_handoff_argv([]))  # execs in place; never returns
+        return 0  # reached only if a test stub replaced _tui_exec
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "list" and args.jsonl and (args.query or args.source or args.sort or args.cached):

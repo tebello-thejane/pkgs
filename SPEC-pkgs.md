@@ -108,10 +108,19 @@ fetches 3.14 if the machine lacks it). Installed by symlinking `~/dev/personal/p
 `~/.local/bin/pkgs`; it then appears in its own `loose` listing pointing at the dev tree,
 which is correct.
 
-**Default subcommand.** `pkgs` with no subcommand and `pkgs --flag` (no subcommand) both
-run `pkgs list`. `pkgs QUERY…` does NOT: any first argument that is not a registered
-subcommand (`list`, `which`, `recent`, `sources`, `snapshot`, `diff`, `cmd`, `duplicates`) is
-an argparse usage error (exit 2). Filter the `list` view with `pkgs list QUERY…`.
+**Default entry is the TUI.** `pkgs` execs the pkgs-tui browser; pkgs's exit code is the
+TUI's. The TUI owns the front slot: a first word that is not the name of an implemented
+subcommand (`list`, `which`, `recent`, `sources`, `snapshot`, `diff`, `cmd`), not one of
+`--json`/`--jsonl`/`--config`/`--smoke`/`-h`/`--version`, and not part of a leading
+`--config`/`--smoke`, is forwarded to the TUI as its command line — `pkgs ekph` filters,
+`pkgs --view recent` selects a view, `pkgs --source snap` starts with only snap checked
+(the TUI's `--source`, not list's). A typo'd word therefore launches the TUI filtered by
+itself; with no external consumers, the bare-word protection of review R18 is released
+(30 November 2026, in place of the default `list` subcommand). The subcommands are the
+plumbing: `--json` (one document) and `--jsonl` (streaming, `list` only) are its formats,
+and the table survives as `pkgs list` with the format flags withheld, for scripts. list's
+own flags need the word: bare `pkgs --cached` is a TUI usage error (exit 1), not
+`pkgs list --cached`. A subcommand's arguments are argparse-validated as before.
 
 ```
 pkgs [list] [QUERY…] [--source S[,S…]] [--all-apt] [--sort name|installed|source|version]
@@ -125,6 +134,16 @@ pkgs cmd (remove|upgrade|info) NAME [--source S]
 pkgs duplicates [QUERY…] [--source S[,S…]] [--wide] [--json] [--cached] [--probe-versions]
 pkgs --version | --help
 ```
+
+**`--tui` hand-off.** `pkgs --tui [TUI-ARGS…]` is the default hand-off made explicit, and
+the only spelling that takes arguments ahead of the TUI's own words (plain `pkgs WORD`
+forwards WORD as the TUI's, so `pkgs --tui WORD` is a synonym). pkgs execs `pkgs-tui`
+found on PATH, in place: the TUI's exit code is pkgs's. pkgs prepends itself as
+`--pkgs-bin`, so the TUI drives the pkgs that launched it rather than whichever copy sits
+on PATH; a later `--pkgs-bin` in TUI-ARGS still wins. `--tui` is a front-slot word only —
+`pkgs list --tui` is a usage error — and pkgs globals before it (`--config`, `--smoke`)
+are not read. The hand-off changes no contract: the TUI consumes the same plumbing as any
+other consumer and behaves identically however it was started.
 
 ### 5.1 `list`
 

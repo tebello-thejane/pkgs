@@ -35,8 +35,9 @@ ln -sfn "$PWD/target/release/pkgs-tui" ~/.local/bin/pkgs-tui
 pkgs-tui [QUERY]
 ```
 
-`~/.local/bin/pkgs-tui` is reserved for whichever implementation wins the evaluation
-(SPEC-tui §3); nothing here creates it.
+Bare `pkgs` launches this binary (SPEC-pkgs §5): pkgs execs it and passes itself as
+`--pkgs-bin`. Every `pkgs` word that is not an implemented subcommand, `--json`/`--jsonl`,
+or `--config`/`--smoke` is this TUI's command line: `pkgs ekph` = `pkgs --tui ekph`.
 
 ```
 pkgs-tui [--pkgs-bin PATH] [--clipboard clip|wl|x|osc52] [--no-cache]
