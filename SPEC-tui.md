@@ -1,17 +1,13 @@
-# pkgs-tui — specification (shared by the Python and Rust implementations)
+# pkgs-tui — specification
 
-**Status:** approved design, 23 September 2026.
+**Status:** approved design, 23 September 2026. Originally written for two competing
+implementations; since 30 November 2026 the Rust implementation is the only one.
 **Depends on:** `SPEC-pkgs.md` §6 (JSON contract, schema 1). The TUI never parses a package
 manager itself, and never reads a pkgs file (`last.json`, the run store, snapshots). Everything
 it shows comes from running pkgs: `pkgs list --cached --json`, `pkgs list --jsonl`, and
 `pkgs diff`/`pkgs snapshot` with `--json` (§4). It always names the subcommand, never relying
 on pkgs's default of `list`.
-**Implementation plans:** `tui-python/PLAN.md` (Textual), `tui-rust/PLAN.md` (ratatui).
-
-The two implementations must provide the same features, the same key bindings, the same
-views and the same behaviour in every situation this document names. They need not look
-pixel-identical. Where one framework makes a thing awkward, the plan for that framework
-says how it satisfies the requirement, not whether.
+**Implementation plan:** `tui-rust/PLAN.md` (ratatui).
 
 ## 1. Purpose
 
@@ -36,18 +32,9 @@ the UniGetUI half of the pkgs project.
 
 ## 3. Naming and installation
 
-Both implementations build a binary called `pkgs-tui`. Each plan installs its own under a
-distinct name so both can coexist during evaluation:
-
-| implementation | executable | installed as |
-|---|---|---|
-| Python / Textual | `tui-python/pkgs-tui.py` | `~/.local/bin/pkgs-tui-py` (symlink) |
-| Rust / ratatui | `tui-rust/target/release/pkgs-tui` | `~/.local/bin/pkgs-tui-rs` (symlink) |
-
-`~/.local/bin/pkgs-tui` is a third symlink the user points at whichever wins. Neither plan
-creates it.
-
-Both locate `pkgs` via PATH, overridable with `--pkgs-bin PATH` and `PKGS_BIN`.
+The binary is called `pkgs-tui`. It is built from `tui-rust/target/release/pkgs-tui` and
+installed as the symlink `~/.local/bin/pkgs-tui`; no plan creates that symlink, the user
+does. It locates `pkgs` via PATH, overridable with `--pkgs-bin PATH` and `PKGS_BIN`.
 
 ## 4. Data flow
 
@@ -123,7 +110,7 @@ never need a second call to pkgs.
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Regions, all of which both implementations provide:
+Regions, all of which the TUI provides:
 
 - **Header**: app name, data-freshness badge, total row count after filtering.
 - **Filter bar**: always visible, single line, receives keystrokes when focused.
@@ -245,23 +232,22 @@ usage error, 4 when pkgs was not found.
 
 | requirement | value |
 |---|---|
-| first frame with cache | ≤ 100 ms after process start. Measured parts, 24 September 2026: `pkgs list --cached --json` 80 ms; importing Textual (Python TUI) 128 ms warm and about 430 ms when its bytecode was never cached. The budget is reachable only with the cache child overlapping framework start-up (§4 item 1), and is not demonstrated for the Python TUI; the target-machine measurement is outstanding (review R21). |
+| first frame with cache | ≤ 100 ms after process start. Measured parts, 24 September 2026: `pkgs list --cached --json` 80 ms. Not met on this box as of 12 November 2026 (README V12): the cache read alone took 165–184 ms; tracked, not re-budgeted. |
 | filter keystroke to redraw | ≤ 16 ms with 2 000 rows |
 | memory | ≤ 50 MB RSS with 2 000 rows |
-| terminal | anything crossterm/Textual support; tested in Windows Terminal over WSL |
+| terminal | anything crossterm supports; tested in Windows Terminal over WSL |
 | colour | works in 16-colour terminals; must not depend on truecolour for meaning (state glyphs carry the meaning, colour reinforces) |
 | unicode | box glyphs and `…` are used; `--ascii` swaps them for ASCII |
 
-## 11. Testing (both implementations)
+## 11. Testing
 
-- A fixture directory `tui-fixtures/` at the project root, shared by both plans, holding:
+- A fixture directory `tui-fixtures/` at the project root, shared with the pkgs plan, holding:
   `envelope-full.json` (a real `pkgs --json` capture from this box), `jsonl-full.txt` (a real
   `--jsonl` capture), `envelope-empty.json`, `jsonl-adapter-error.txt` (one source with
-  `error` set, exit 2), `diff-full.json`, `start-schema-2.txt`. The pkgs plan produces these
-  captures as its final task; until then the TUI plans use hand-written files with the same
-  names and shapes.
-- A fake `pkgs` executable under `tui-fixtures/bin/pkgs` (owned by `tui-python/PLAN.md`
-  Task 1, consumed by both plans) that replays fixtures so both TUIs test their process
+  `error` set, exit 2), `diff-full.json`, `start-schema-2.txt`. The fixtures were produced by
+  the pkgs plan; the fake `pkgs` replays them unchanged.
+- A fake `pkgs` executable under `tui-fixtures/bin/pkgs` (built by the plans, consumed by
+  the TUI's tests) that replays fixtures so the TUI tests its process
   handling without the real tool. Contract: `PKGS_FAKE_FIXTURE=<name or absolute path>`
   selects the fixture; `list --jsonl` replays it and exits with the code in its `end` event;
   `list --cached --json` prints the envelope fixture, or exits 3 when
@@ -284,20 +270,13 @@ usage error, 4 when pkgs was not found.
   contract.
 - Pure logic (fuzzy ranking, relative time, path abbreviation, sort comparators, clipboard
   backend selection, state file round-trip) is unit-tested with table-driven cases.
-- Rendering is snapshot-tested: Textual's `App.run_test()` + `Pilot` with `snap_compare`
-  style golden text; ratatui's `TestBackend` buffer compared to golden text. Goldens live
-  next to the tests and are regenerated deliberately, never silently.
+- Rendering is snapshot-tested: ratatui's `TestBackend` buffer compared to golden text. Goldens
+  live next to the tests and are regenerated deliberately, never silently.
 - Key bindings are tested by driving the app: press `n`, assert the header says `recent`;
   press `x` on a row with a remove command, assert the fake clipboard received it.
 - Clipboard tests use an injected backend that records text; no test touches `clip.exe`.
 
-## 12. Deliberate asymmetries allowed
-
-The plans may differ in: widget structure, colour palette, how the details pane is docked
-(right or bottom), animation of the pending state, whether the help view is a modal or a
-full screen, and internal module layout. They may not differ in anything §4–§9 names.
-
-## 13. Open decisions, settled here
+## 12. Open decisions, settled here
 
 - **Copy, do not run.** Running `sudo snap remove` from a TUI on a box where the user is
   routinely mid-experiment is the wrong default; the clipboard step is the confirmation.
@@ -306,7 +285,7 @@ full screen, and internal module layout. They may not differ in anything §4–�
   exists as a uv entrypoint and as a loose file on this box, and one app can be installed as
   a Flatpak for both the user and the system (SPEC-pkgs §6.2). pkgs emits `instance_id` in
   every record and the TUI uses it as given. Deriving it in the TUI, as the Python TUI briefly
-  did, would copy per-adapter rules into both implementations.
+  did, would copy per-adapter rules into the TUI.
 - **The TUI asks pkgs; it never reads pkgs's files.** Reading `last.json` directly made the
   Python TUI depend on pkgs's cache path rules, format and validation, and let a malformed
   cache crash it at start-up (review R10). Having `d` and `w` make pkgs collect afresh made the
@@ -315,6 +294,6 @@ full screen, and internal module layout. They may not differ in anything §4–�
   (SPEC-pkgs §5.1, §5.5, §13).
 - **pkgs finds duplicates; the TUI shows them.** Deciding which copy runs needs PATH
   resolution, symlink handling and ownership evidence. By §2 all of that is pkgs's job, so
-  both TUIs show SPEC-pkgs §6.6 as given and agree with `pkgs which` by construction.
+  the TUI shows SPEC-pkgs §6.6 as given and agrees with `pkgs which` by construction.
 - **Cache first, then live.** Waiting two seconds on every launch to look up one package
   is what makes tools go unused.

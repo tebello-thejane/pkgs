@@ -31,8 +31,8 @@ The action keys copy text. Nothing is ever run.
 
 ```bash
 cargo build --release
-ln -sfn "$PWD/target/release/pkgs-tui" ~/.local/bin/pkgs-tui-rs
-pkgs-tui-rs [QUERY]
+ln -sfn "$PWD/target/release/pkgs-tui" ~/.local/bin/pkgs-tui
+pkgs-tui [QUERY]
 ```
 
 `~/.local/bin/pkgs-tui` is reserved for whichever implementation wins the evaluation
@@ -117,7 +117,7 @@ spec does not say, or says otherwise.
 | V8 (extra keys) | `o`, `[`, `]`, `0`, `h`, `l`, `Ctrl-d`, `Ctrl-u`, `Enter` in the sources list, arrows while typing, `Esc` clearing the filter in the all view, and the mouse. |
 | V9 (extra options) | `--color`, `--no-mouse`, `--help`. |
 | V10 (layout) | View tabs with counts in the header; the filter line carries `N of M`; the freshness badge reads `refreshing 7/12 · cached 2h ago`, then `● live HH:MM`; the details pane docks right from 150 columns; the recent view also shows the absolute time. |
-| V11 (state file) | Adds `details` and `[reverse]` to the keys the Python TUI writes. |
+| V11 (state file) | Adds `details` and `[reverse]` to the state-file keys the spec names. |
 | V13 (bytes that are not UTF-8) | pkgs writes such a file-name byte as a lone surrogate escape, which no JSON string can hold. The TUI shows it as U+FFFD instead of failing the run, and refuses to copy text that holds one: `not copied: the text holds bytes that are not UTF-8`. |
 | V14 (Ctrl chords) | A Ctrl chord never acts as the plain key. `Ctrl-d`, `Ctrl-u`, `Ctrl-n`, `Ctrl-p` move; `Ctrl-c` quits; the rest do nothing. |
 | V15 (duplicates block) | One line for the copy that runs and one per other copy, instead of the spec's single line, so a copy's state is never cut off at the pane edge. |

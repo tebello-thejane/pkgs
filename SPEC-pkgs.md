@@ -2,7 +2,7 @@
 
 **Status:** approved design, 23 September 2026.
 **Implementation plan:** `pkgs/PLAN.md`.
-**Consumers:** `SPEC-tui.md` (the Python and Rust TUIs). They speak to pkgs only by running it
+**Consumers:** `SPEC-tui.md` (the Rust TUI). It speaks to pkgs only by running it
 and reading its JSON (§6). They never read pkgs's files (`last.json`, the run store, snapshots)
 directly (§13).
 
@@ -37,7 +37,7 @@ binary in `~/.local/bin` (first on PATH, `.bashrc` line 152) hiding a manager's 
 | `fzf` | `~/.local/bin/fzf` 0.71.0 | brew `fzf` 0.74.4, installed as a dependency of `forgit`, which calls `fzf` by name and so runs the 0.71.0 copy |
 | `zoxide` | `~/.local/bin/zoxide` 0.9.8 | cargo `zoxide` 0.9.9; `cargo install` upgraded a copy the shell never runs |
 
-UniGetUI does this on Windows. pkgs does the inventory half on Linux; the TUIs in
+UniGetUI does this on Windows. pkgs does the inventory half on Linux; the TUI in
 `SPEC-tui.md` do the browsing half.
 
 ## 2. Goals
@@ -50,7 +50,7 @@ UniGetUI does this on Windows. pkgs does the inventory half on Linux; the TUIs i
    prior setup.
 4. `pkgs snapshot` / `pkgs diff` answer "what changed since <then>" exactly, once snapshots
    exist.
-5. Machine-readable output (`--json`, `--jsonl`) stable enough for two independent TUIs to
+5. Machine-readable output (`--json`, `--jsonl`) stable enough for an independent TUI to
    build on.
 6. New sources can be added by the user in a TOML file without touching code.
 7. `pkgs duplicates` answers "what have I installed more than once, and which copy runs": every
@@ -126,7 +126,7 @@ pkgs duplicates [QUERY…] [--source S[,S…]] [--wide] [--json] [--cached] [--p
 pkgs --version | --help
 ```
 
-### 5.1 `list` (default)
+### 5.1 `list`
 
 Runs every enabled adapter concurrently, merges, prints a table sorted by `--sort`
 (default `name`). `QUERY` words are case-insensitive substrings matched against `name`,
@@ -221,7 +221,7 @@ source's comparison, rather than being read as a wave of removals. `CHANGED` mea
 string differs, keyed on `(source, instance_id)` (§6.2). Exit 3 when no snapshot qualifies,
 with a message naming the oldest snapshot that does exist.
 
-JSON shapes (consumed by the TUIs):
+JSON shapes (consumed by the TUI):
 
 ```json
 // pkgs snapshot --json
@@ -396,7 +396,7 @@ selection, and ownership everywhere is `(source, instance_id)`:
 
 pkgs computes `instance_id` and emits it in every record. That computation happens only in
 pkgs. A consumer reads the field and never derives it: the per-source rules above are adapter
-knowledge, which `SPEC-tui.md` §2 keeps out of the TUIs, and a rule copied into two TUIs drifts.
+knowledge, which `SPEC-tui.md` §2 keeps out of the TUI; a rule copied into a TUI drifts.
 The field is appended at the end of the record, an additive change.
 
 Envelopes written before the field existed (an old `last.json`, an old snapshot) lack it.
@@ -486,7 +486,7 @@ to every other copy.
 | `copies[].path_index` | index into `path` of the first entry holding this copy, or null for `off-path` |
 | `copies[].source`, `instance_id`, `name`, `version` | the owning package (§6.2), identifying exactly one row; all four null when no adapter owns the copy |
 
-Computation (in pkgs, after every adapter has reported; the TUIs never compute it,
+Computation (in pkgs, after every adapter has reported; the TUI never computes it,
 `SPEC-tui.md` §2):
 
 1. **Candidates.** For every command name, the candidates are the exposed paths
@@ -708,7 +708,7 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
 ```
 ~/dev/personal/pkgs/
   SPEC-pkgs.md            this file
-  SPEC-tui.md             shared TUI spec
+  SPEC-tui.md             the TUI spec
   pkgs/
     PLAN.md               implementation plan
     pkgs.py               the tool (PEP 723, stdlib only)
@@ -717,13 +717,13 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
       test_cli.py
       test_snapshots.py
       fixtures/<adapter>/…
-  tui-python/             see SPEC-tui.md
+  tui-fixtures/           fake pkgs + captures, shared by pkgs's and the TUI's plans
   tui-rust/               see SPEC-tui.md
 ```
 
 ## 13. Open decisions, settled here
 
-- **Single file, not a package.** Both TUIs consume JSON over a pipe, so importability does
+- **Single file, not a package.** The TUI consumes JSON over a pipe, so importability does
   not matter; a single PEP 723 file is what the standing Python rule asks for.
 - **apt shows requested packages only by default.** 351 rows is already the dominant source;
   1670 would bury everything else.
@@ -734,7 +734,7 @@ Present for completeness; unavailable on this box. `pipx list --json`: `venvs.<n
 - **Loose versions are opt-in.** Executing 56 unknown binaries by default is wrong.
   `duplicates --probe-versions` narrows the opt-in to the handful of loose copies in duplicate
   groups, where comparing versions matters most (0.9.8 running, 0.9.9 hidden).
-- **No colour in pkgs.** The TUIs own presentation. pkgs prints plain aligned text.
+- **No colour in pkgs.** The TUI owns presentation. pkgs prints plain aligned text.
 - **Duplicates are reported, never resolved.** pkgs does not say which copy should stay. The
   newer copy is not necessarily the wanted one; the older one may be deliberate. pkgs states
   which copy runs and which are hidden, and each copy keeps its own removal command.
