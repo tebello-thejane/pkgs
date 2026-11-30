@@ -52,9 +52,9 @@ def test_cmd_cmd_outputs_and_exit_codes(monkeypatch, capsys):
 
 def test_main_routes_bare_invocation_to_the_tui(monkeypatch):
     # Bare `pkgs` and bare `pkgs list` are the TUI's entries (30 November
-    # 2026); the table needs an explicit mode: any of --json, --jsonl, QUERY,
-    # --sort, --cached, a named subcommand. A typo'd word is still an error,
-    # never a TUI filter.
+    # 2026). Only --json/--jsonl, and a named subcommand with its own arguments
+    # or QUERY, keep pkgs plumbing: `pkgs --json` and `pkgs list glow` reach the
+    # table, while a bare QUERY and a bare list flag are the TUI's.
     self_bin = str(pathlib.Path(pkgs.__file__).resolve())
     called = []
 
@@ -81,7 +81,7 @@ def test_main_routes_bare_invocation_to_the_tui(monkeypatch):
     monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(list(a)))
     assert pkgs.main(["--json"]) == 0 and seen["json"] is True and seen["q"] == []
     assert pkgs.main(["list", "glow"]) == 0 and seen["q"] == ["glow"]
-    assert len(called) == 2  # `pkgs ekph` never reaches the TUI as a filter
+    assert len(called) == 2  # the two hand-offs above; --json and `list glow` ran cmd_list
 
 
 def test_main_forwards_bare_words_to_the_tui(monkeypatch):
@@ -257,6 +257,18 @@ def test_handoff_only_in_global_slot(monkeypatch):
     monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(a))
     assert pkgs.main(["--config", "/tmp/c.toml", "--tui"]) == 0
     assert called == [["--pkgs-bin", str(pathlib.Path(pkgs.__file__).resolve())]]
+
+
+def test_main_reports_a_config_without_a_value(monkeypatch):
+    # `pkgs --config` with no value is argparse's error, not the TUI's: the
+    # front-slot walk breaks on it so _route_default returns it unchanged
+    # (a line holding only globals would otherwise reach list, and a value-less
+    # --config used to be forwarded to the TUI, which rejected it with exit 1).
+    called = []
+    monkeypatch.setattr(pkgs, "_tui_exec", lambda a: called.append(a))
+    with pytest.raises(SystemExit) as ei:
+        pkgs.main(["--config"])
+    assert ei.value.code == 2 and called == []
 
 
 if __name__ == "__main__":

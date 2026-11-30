@@ -4002,7 +4002,7 @@ git commit -m "feat(pkgs): snapshot and diff commands"
 **Files:**
 - Modify: `pkgs/pkgs.py` (add `# ── cmd / smoke ──`, replace stubs)
 - Create: `pkgs/tests/test_cli.py`
-- Create/overwrite: `~/dev/personal/pkgs/tui-fixtures/envelope-full.json`, `jsonl-full.txt`, `diff-full.json` (real captures replacing the hand-written ones from `tui-python/PLAN.md` Task 1). `envelope-empty.json`, `jsonl-adapter-error.txt`, `start-schema-2.txt` stay hand-written: they describe states this box is not in.
+- Create/overwrite: `~/dev/personal/pkgs/tui-fixtures/envelope-full.json`, `jsonl-full.txt`, `diff-full.json` (real captures replacing the hand-written ones from `tui-python/PLAN.md` Task 1, a tree deleted on 30 November 2026). `envelope-empty.json`, `jsonl-adapter-error.txt`, `start-schema-2.txt` stay hand-written: they describe states this box is not in.
 
 **Interfaces:**
 - Produces: `find_package(packages, name: str, source: str | None) -> Package` raising `LookupError` (missing) or `AmbiguityError(LookupError)` (several sources; message lists them), `cmd_cmd(args, ctx) -> int`, `cmd_smoke(ctx) -> int`.
