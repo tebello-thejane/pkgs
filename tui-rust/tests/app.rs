@@ -572,7 +572,7 @@ fn the_action_keys_copy_and_toast_the_full_text() {
             "cargo uninstall ekphos",
             "cargo install ekphos",
             "cargo info ekphos",
-            "/home/wsl/.cargo/bin/ekphos",
+            "/home/dev/.cargo/bin/ekphos",
             "ekphos",
         ]
     );
@@ -907,23 +907,23 @@ fn in_dups_the_keys_act_on_the_selected_copys_own_package() {
         "the shadowed cargo copy, never the loose copy's rm"
     );
     h.keys("y");
-    assert_eq!(h.toast(), "copied: /home/wsl/.cargo/bin/zoxide");
+    assert_eq!(h.toast(), "copied: /home/dev/.cargo/bin/zoxide");
 
     // The copy of `stack` that runs belongs to no source.
     h.key(KeyCode::Home);
     h.keys("jjjj");
     h.keys("x");
-    assert_eq!(h.toast(), "not in inventory: /home/wsl/.local/bin/stack");
+    assert_eq!(h.toast(), "not in inventory: /home/dev/.local/bin/stack");
     h.keys("Y");
-    assert_eq!(h.toast(), "not in inventory: /home/wsl/.local/bin/stack");
+    assert_eq!(h.toast(), "not in inventory: /home/dev/.local/bin/stack");
     h.keys("y");
-    assert_eq!(h.toast(), "copied: /home/wsl/.local/bin/stack");
+    assert_eq!(h.toast(), "copied: /home/dev/.local/bin/stack");
     assert_eq!(
         *h.copied.borrow(),
         [
             "cargo uninstall zoxide",
-            "/home/wsl/.cargo/bin/zoxide",
-            "/home/wsl/.local/bin/stack"
+            "/home/dev/.cargo/bin/zoxide",
+            "/home/dev/.local/bin/stack"
         ]
     );
 }

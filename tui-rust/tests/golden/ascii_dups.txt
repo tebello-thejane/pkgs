@@ -20,9 +20,9 @@
 |                      || installed   2 Mar 2025 12:00 | 1y ago  (mtime:~/.local/bin/fzf)                              |
 |                      || path        ~/.local/bin/fzf                                                                 |
 |                      || bins        fzf                                                                              |
-|                      ||  x  remove  rm -- '/home/wsl/.local/bin/fzf'                                                 |
+|                      ||  x  remove  rm -- '/home/dev/.local/bin/fzf'                                                 |
 |                      ||  u  upgrade -                                                                                |
-|                      ||  i  info    file '/home/wsl/.local/bin/fzf'                                                  |
+|                      ||  i  info    file '/home/dev/.local/bin/fzf'                                                  |
 |                      || ~ fzf runs ~/.local/bin/fzf (loose)                                                          |
 |                      ||   also brew 0.74.4 /home/linuxbrew/.linuxbrew/bin/fzf, shadowed                              |
 |                      || extra       kind: elf                                                                        |

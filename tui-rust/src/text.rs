@@ -85,10 +85,10 @@ mod tests {
     #[test]
     fn tilde_abbreviates_whole_components_only() {
         let cases = [
-            ("/home/wsl/.cargo/bin/rg", "/home/wsl", "~/.cargo/bin/rg"),
-            ("/home/wsl", "/home/wsl", "~"),
-            ("/home/wslx/bin", "/home/wsl", "/home/wslx/bin"),
-            ("/usr/bin/ack", "/home/wsl", "/usr/bin/ack"),
+            ("/home/dev/.cargo/bin/rg", "/home/dev", "~/.cargo/bin/rg"),
+            ("/home/dev", "/home/dev", "~"),
+            ("/home/devx/bin", "/home/dev", "/home/devx/bin"),
+            ("/usr/bin/ack", "/home/dev", "/usr/bin/ack"),
             ("/usr/bin/ack", "", "/usr/bin/ack"),
             ("/usr/bin/ack", "/", "/usr/bin/ack"),
         ];

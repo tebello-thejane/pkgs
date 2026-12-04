@@ -1,32 +1,32 @@
 {
  "aider-chat": [
-  "[tool]\nrequirements = [\n    { name = \"aider-chat\" },\n    { name = \"pip\" },\n]\npython = \"python3.12\"\nentrypoints = [\n    { name = \"aider\", install-path = \"/home/wsl/.local/bin/aider\" },\n]\n",
+  "[tool]\nrequirements = [\n    { name = \"aider-chat\" },\n    { name = \"pip\" },\n]\npython = \"python3.12\"\nentrypoints = [\n    { name = \"aider\", install-path = \"/home/dev/.local/bin/aider\" },\n]\n",
   1747985318.9796593,
-  "/home/wsl/.local/share/uv/tools/aider-chat/uv-receipt.toml"
+  "/home/dev/.local/share/uv/tools/aider-chat/uv-receipt.toml"
  ],
  "chunkhound": [
-  "[tool]\nrequirements = [{ name = \"chunkhound\" }]\nentrypoints = [\n    { name = \"chunkhound\", install-path = \"/home/wsl/.local/bin/chunkhound\", from = \"chunkhound\" },\n    { name = \"chunkhound-mcp\", install-path = \"/home/wsl/.local/bin/chunkhound-mcp\", from = \"chunkhound\" },\n]\n",
+  "[tool]\nrequirements = [{ name = \"chunkhound\" }]\nentrypoints = [\n    { name = \"chunkhound\", install-path = \"/home/dev/.local/bin/chunkhound\", from = \"chunkhound\" },\n    { name = \"chunkhound-mcp\", install-path = \"/home/dev/.local/bin/chunkhound-mcp\", from = \"chunkhound\" },\n]\n",
   1768552473.0661957,
-  "/home/wsl/.local/share/uv/tools/chunkhound/uv-receipt.toml"
+  "/home/dev/.local/share/uv/tools/chunkhound/uv-receipt.toml"
  ],
  "claude-monitor": [
-  "[tool]\nrequirements = [{ name = \"claude-monitor\" }]\nentrypoints = [\n    { name = \"ccm\", install-path = \"/home/wsl/.local/bin/ccm\", from = \"claude-monitor\" },\n    { name = \"ccmonitor\", install-path = \"/home/wsl/.local/bin/ccmonitor\", from = \"claude-monitor\" },\n    { name = \"claude-code-monitor\", install-path = \"/home/wsl/.local/bin/claude-code-monitor\", from = \"claude-monitor\" },\n    { name = \"claude-monitor\", install-path = \"/home/wsl/.local/bin/claude-monitor\", from = \"claude-monitor\" },\n    { name = \"cmonitor\", install-path = \"/home/wsl/.local/bin/cmonitor\", from = \"claude-monitor\" },\n]\n",
+  "[tool]\nrequirements = [{ name = \"claude-monitor\" }]\nentrypoints = [\n    { name = \"ccm\", install-path = \"/home/dev/.local/bin/ccm\", from = \"claude-monitor\" },\n    { name = \"ccmonitor\", install-path = \"/home/dev/.local/bin/ccmonitor\", from = \"claude-monitor\" },\n    { name = \"claude-code-monitor\", install-path = \"/home/dev/.local/bin/claude-code-monitor\", from = \"claude-monitor\" },\n    { name = \"claude-monitor\", install-path = \"/home/dev/.local/bin/claude-monitor\", from = \"claude-monitor\" },\n    { name = \"cmonitor\", install-path = \"/home/dev/.local/bin/cmonitor\", from = \"claude-monitor\" },\n]\n",
   1770215577.353334,
-  "/home/wsl/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
+  "/home/dev/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
  ],
  "git-filter-repo": [
-  "[tool]\nrequirements = [{ name = \"git-filter-repo\" }]\nentrypoints = [\n    { name = \"git-filter-repo\", install-path = \"/home/wsl/.local/bin/git-filter-repo\", from = \"git-filter-repo\" },\n]\n",
+  "[tool]\nrequirements = [{ name = \"git-filter-repo\" }]\nentrypoints = [\n    { name = \"git-filter-repo\", install-path = \"/home/dev/.local/bin/git-filter-repo\", from = \"git-filter-repo\" },\n]\n",
   1785159198.6331842,
-  "/home/wsl/.local/share/uv/tools/git-filter-repo/uv-receipt.toml"
+  "/home/dev/.local/share/uv/tools/git-filter-repo/uv-receipt.toml"
  ],
  "rf-mcp": [
-  "[tool]\nrequirements = [{ name = \"rf-mcp\", extras = [\"web\"] }]\nentrypoints = [\n    { name = \"rf-mcp\", install-path = \"/home/wsl/.local/bin/rf-mcp\", from = \"rf-mcp\" },\n    { name = \"robotmcp\", install-path = \"/home/wsl/.local/bin/robotmcp\", from = \"rf-mcp\" },\n]\n",
+  "[tool]\nrequirements = [{ name = \"rf-mcp\", extras = [\"web\"] }]\nentrypoints = [\n    { name = \"rf-mcp\", install-path = \"/home/dev/.local/bin/rf-mcp\", from = \"rf-mcp\" },\n    { name = \"robotmcp\", install-path = \"/home/dev/.local/bin/robotmcp\", from = \"rf-mcp\" },\n]\n",
   1785500535.2560918,
-  "/home/wsl/.local/share/uv/tools/rf-mcp/uv-receipt.toml"
+  "/home/dev/.local/share/uv/tools/rf-mcp/uv-receipt.toml"
  ],
  "serena-agent": [
-  "[tool]\nrequirements = [{ name = \"serena-agent\" }]\npython = \"3.13\"\nentrypoints = [\n    { name = \"serena\", install-path = \"/home/wsl/.local/bin/serena\", from = \"serena-agent\" },\n    { name = \"serena-hooks\", install-path = \"/home/wsl/.local/bin/serena-hooks\", from = \"serena-agent\" },\n]\n\n[tool.options]\nprerelease = \"allow\"\n",
+  "[tool]\nrequirements = [{ name = \"serena-agent\" }]\npython = \"3.13\"\nentrypoints = [\n    { name = \"serena\", install-path = \"/home/dev/.local/bin/serena\", from = \"serena-agent\" },\n    { name = \"serena-hooks\", install-path = \"/home/dev/.local/bin/serena-hooks\", from = \"serena-agent\" },\n]\n\n[tool.options]\nprerelease = \"allow\"\n",
   1778753918.8407447,
-  "/home/wsl/.local/share/uv/tools/serena-agent/uv-receipt.toml"
+  "/home/dev/.local/share/uv/tools/serena-agent/uv-receipt.toml"
  ]
 }

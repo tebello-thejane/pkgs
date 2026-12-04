@@ -249,7 +249,7 @@ class TestBrew:
 
 class TestCargo:
     def raw(self):
-        return {"crates2": fixture("cargo", "crates2.json"), "cargo_home": "/home/wsl/.cargo",
+        return {"crates2": fixture("cargo", "crates2.json"), "cargo_home": "/home/dev/.cargo",
                 "bin_mtimes": json.loads(fixture("cargo", "bin_mtimes.json"))}
 
     def _pick(self, name):
@@ -261,16 +261,16 @@ class TestCargo:
     def test_ekphos_from_crates_io(self):
         e = self._pick("ekphos")
         assert e.version == "0.50.20" and e.origin == "crates.io"
-        assert "ekphos" in e.bins and e.path == "/home/wsl/.cargo/bin/ekphos"
-        assert e.installed_at_basis == "mtime:/home/wsl/.cargo/bin/ekphos"
+        assert "ekphos" in e.bins and e.path == "/home/dev/.cargo/bin/ekphos"
+        assert e.installed_at_basis == "mtime:/home/dev/.cargo/bin/ekphos"
         assert e.commands == {"remove": "cargo uninstall ekphos", "upgrade": "cargo install ekphos", "info": "cargo info ekphos"}
         assert e.extra["profile"] == "release"
         assert e.extra["target"].startswith("x86_64-")
 
     def test_path_install(self):
         a = self._pick("agentwatch-tui")
-        assert a.origin == "path+file:///home/wsl/agentwatch" and "agentwatch" in a.bins
-        assert a.commands["upgrade"] == "cargo install --path /home/wsl/agentwatch"
+        assert a.origin == "path+file:///home/dev/agentwatch" and "agentwatch" in a.bins
+        assert a.commands["upgrade"] == "cargo install --path /home/dev/agentwatch"
         assert "info" not in a.commands
 
     def test_git_install_synthetic(self):
@@ -305,8 +305,8 @@ class TestUv:
         cm = self._pick("claude-monitor")
         assert cm.version == "3.1.0"
         assert "ccm" in cm.bins and "claude-monitor" in cm.bins
-        assert cm.path == "/home/wsl/.local/bin/ccm"
-        assert cm.installed_at_basis == "mtime:/home/wsl/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
+        assert cm.path == "/home/dev/.local/bin/ccm"
+        assert cm.installed_at_basis == "mtime:/home/dev/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
         assert cm.commands == {"remove": "uv tool uninstall claude-monitor", "upgrade": "uv tool upgrade claude-monitor",
                                "info": "uv tool list"}
         assert "claude-monitor" in cm.extra["requirements"]
@@ -332,7 +332,7 @@ class TestUv:
 
 
 class TestNpm:
-    ROOT = "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    ROOT = "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
 
     def raw(self):
         return {"ls": fixture("npm", "ls.json"), "root": fixture("npm", "root.txt").strip(),
@@ -375,7 +375,7 @@ class TestNpm:
 
 class TestPnpm:
     def test_pnpm_no_dependencies_key(self):
-        raw = {"ls": fixture("pnpm", "ls.json"), "root": "/home/wsl/.local/share/pnpm/global/5/node_modules", "package_jsons": {}}
+        raw = {"ls": fixture("pnpm", "ls.json"), "root": "/home/dev/.local/share/pnpm/global/5/node_modules", "package_jsons": {}}
         assert pkgs.PnpmAdapter(ctx()).parse(raw) == []
 
     def test_pnpm_with_dependencies(self):
@@ -388,16 +388,16 @@ class TestPnpm:
 
 class TestGo:
     def test_gh_binary_metadata(self):
-        raw = {"gopath": "/home/wsl/go",
-               "bins": {"/home/wsl/go/bin/gh": [fixture("go", "version_m.txt"), 1758620682.0]}}
+        raw = {"gopath": "/home/dev/go",
+               "bins": {"/home/dev/go/bin/gh": [fixture("go", "version_m.txt"), 1758620682.0]}}
         pk = by_name(pkgs.GoAdapter(ctx()).parse(raw))
         gh = pk["gh"]
         assert gh.version == "v2.100.0" and gh.origin == "github.com/cli/cli/v2"
         assert gh.extra == {"module": "github.com/cli/cli/v2", "package": "github.com/cli/cli/v2/cmd/gh", "go": "go1.26.8"}
         assert gh.commands["upgrade"] == "go install github.com/cli/cli/v2/cmd/gh@latest"
-        assert gh.commands["remove"] == "rm -- '/home/wsl/go/bin/gh'"
-        assert gh.commands["info"] == "go version -m '/home/wsl/go/bin/gh'"
-        assert gh.bins == ["gh"] and gh.path == "/home/wsl/go/bin/gh"
+        assert gh.commands["remove"] == "rm -- '/home/dev/go/bin/gh'"
+        assert gh.commands["info"] == "go version -m '/home/dev/go/bin/gh'"
+        assert gh.bins == ["gh"] and gh.path == "/home/dev/go/bin/gh"
 
     def test_non_go_binary_is_skipped(self):
         raw = {"gopath": "/g", "bins": {"/g/bin/x": ["/g/bin/x: not executable file\n", 1.0]}}
@@ -412,7 +412,7 @@ class TestPipx:
         pk = by_name(pkgs.PipxAdapter(ctx()).parse({"list": fixture("pipx", "list.json")}))
         h = pk["httpie"]
         assert h.version == "3.2.4" and set(h.bins) == {"http", "https", "httpie"}
-        assert h.path == "/home/wsl/.local/bin/http" and h.origin == "Python 3.12.3"
+        assert h.path == "/home/dev/.local/bin/http" and h.origin == "Python 3.12.3"
         assert h.commands == {"remove": "pipx uninstall httpie", "upgrade": "pipx upgrade httpie", "info": "pipx list --include-injected"}
 
     def test_empty_and_malformed(self):
@@ -422,13 +422,13 @@ class TestPipx:
 
 
 class TestWebi:
-    OPT = "/home/wsl/.local/opt"
+    OPT = "/home/dev/.local/opt"
 
     def raw(self):
         s = json.loads(fixture("webi", "symlinks.json"))
         return {"opt": self.OPT, "entries": json.loads(fixture("webi", "opt_entries.json")),
                 "symlinks": s["symlinks"],
-                "resolved": {link: os.path.realpath(link) for link in s["symlinks"]},
+                "resolved": dict(s["symlinks"]),
                 "link_mtimes": s["link_mtimes"]}
 
     def _pick(self, name):
@@ -440,7 +440,7 @@ class TestWebi:
 
     def test_lsd_active_version_via_symlink(self):
         lsd = self._pick("lsd")
-        assert lsd.bins and lsd.path.startswith("/home/wsl/.local/bin/")
+        assert lsd.bins and lsd.path.startswith("/home/dev/.local/bin/")
         assert lsd.origin == "webi" and lsd.extra["active"] is True
         assert lsd.extra["dir"].startswith("lsd-v")
         assert lsd.commands["remove"].startswith("rm -- ")
@@ -466,9 +466,9 @@ class TestWebi:
         # R16 regression: a launcher into opt/tool/bin/tool, where opt/tool is
         # itself a symlink to tool-v1.0, must attribute to the versioned dir.
         raw = {"opt": self.OPT, "entries": {"tool-v1.0": 1.0, "tool-v2.0": 2.0},
-               "symlinks": {"/home/wsl/.local/bin/tool": f"{self.OPT}/tool/bin/tool"},
-               "resolved": {"/home/wsl/.local/bin/tool": f"{self.OPT}/tool-v1.0/bin/tool"},
-               "link_mtimes": {"/home/wsl/.local/bin/tool": 100.0}}
+               "symlinks": {"/home/dev/.local/bin/tool": f"{self.OPT}/tool/bin/tool"},
+               "resolved": {"/home/dev/.local/bin/tool": f"{self.OPT}/tool-v1.0/bin/tool"},
+               "link_mtimes": {"/home/dev/.local/bin/tool": 100.0}}
         tool = by_name(pkgs.WebiAdapter(ctx()).parse(raw))["tool"]
         assert tool.version == "1.0" and tool.extra["active"] is True
         assert tool.bins == ["tool"] and tool.extra["dir"] == "tool-v1.0"
@@ -498,22 +498,22 @@ class TestLoose:
     def test_unclaimed_elf_listed(self):
         c = ctx()
         rows = pkgs.LooseAdapter(c).parse(self.raw())
-        uv = self.find(rows, "/home/wsl/.local/bin/uv")
+        uv = self.find(rows, "/home/dev/.local/bin/uv")
         assert uv.name == "uv" and uv.version is None and uv.bins == ["uv"] and uv.scope == "user"
         assert uv.extra["kind"] == "elf" and uv.origin is None
-        assert uv.commands == {"remove": "rm -- '/home/wsl/.local/bin/uv'", "info": "file '/home/wsl/.local/bin/uv'"}
-        assert uv.installed_at_basis == "mtime:/home/wsl/.local/bin/uv"
+        assert uv.commands == {"remove": "rm -- '/home/dev/.local/bin/uv'", "info": "file '/home/dev/.local/bin/uv'"}
+        assert uv.installed_at_basis == "mtime:/home/dev/.local/bin/uv"
 
     def test_claimed_paths_are_skipped(self):
         c = ctx()
-        c.claimed.add("/home/wsl/.local/bin/uv")
+        c.claimed.add("/home/dev/.local/bin/uv")
         rows = pkgs.LooseAdapter(c).parse(self.raw())
-        assert not [p for p in rows if p.path == "/home/wsl/.local/bin/uv"]
+        assert not [p for p in rows if p.path == "/home/dev/.local/bin/uv"]
 
     def test_symlink_origin_is_target(self):
         rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
-        claude = self.find(rows, "/home/wsl/.local/bin/claude")
-        assert claude.origin.startswith("/home/wsl/.local/share/claude/versions/")
+        claude = self.find(rows, "/home/dev/.local/bin/claude")
+        assert claude.origin.startswith("/home/dev/.local/share/claude/versions/")
         assert claude.extra["target"] == claude.origin
 
     def test_loose_dangling_symlink(self):
@@ -523,9 +523,9 @@ class TestLoose:
 
     def test_windows_pe(self):
         rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
-        if not any(p.path == "/home/wsl/.local/bin/goose.exe" for p in rows):
+        if not any(p.path == "/home/dev/.local/bin/goose.exe" for p in rows):
             pytest.skip("goose.exe not on this box")
-        assert self.find(rows, "/home/wsl/.local/bin/goose.exe").extra["kind"] == "windows-pe"
+        assert self.find(rows, "/home/dev/.local/bin/goose.exe").extra["kind"] == "windows-pe"
 
     def test_probe_version_used_when_present(self):
         raw = {"entries": [{"path": "/x/bin/t", "is_symlink": False, "target": None, "mtime": 1.0, "head": "7f454c46", "version": "t 9.9"}]}

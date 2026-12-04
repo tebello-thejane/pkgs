@@ -19,30 +19,30 @@
     {"name": "ripgrep", "version": "15.1.0-1", "source": "apt", "scope": "system", "path": "/usr/bin/rg", "bins": ["rg"], "installed_at": "2025-11-14T16:03:00+02:00", "installed_at_basis": "mtime:/var/lib/dpkg/info/ripgrep.list", "requested": true, "origin": null, "commands": {"remove": "sudo apt remove ripgrep", "upgrade": "sudo apt install --only-upgrade ripgrep", "info": "apt show ripgrep"}, "extra": {"arch": "amd64"}, "instance_id": "ripgrep:amd64"},
     {"name": "glow", "version": "2.1.0", "source": "snap", "scope": "system", "path": "/snap/bin/glow", "bins": ["glow"], "installed_at": "2026-09-17T01:29:47+02:00", "installed_at_basis": "mtime:/snap/glow/current", "requested": true, "origin": "latest/stable", "commands": {"remove": "sudo snap remove glow", "upgrade": "sudo snap refresh glow", "info": "snap info glow"}, "extra": {"rev": "1058", "publisher": "charmbracelet"}, "instance_id": "glow"},
     {"name": "fzf", "version": "0.74.4", "source": "brew", "scope": "user", "path": "/home/linuxbrew/.linuxbrew/bin/fzf", "bins": ["fzf"], "installed_at": "2026-08-01T09:00:00+02:00", "installed_at_basis": "manager", "requested": true, "origin": "homebrew/core", "commands": {"remove": "brew uninstall fzf", "upgrade": "brew upgrade fzf", "info": "brew info fzf"}, "extra": {}, "instance_id": "fzf"},
-    {"name": "ekphos", "version": "0.50.20", "source": "cargo", "scope": "user", "path": "/home/wsl/.cargo/bin/ekphos", "bins": ["ekphos"], "installed_at": "2026-09-23T10:44:00+02:00", "installed_at_basis": "mtime:/home/wsl/.cargo/bin/ekphos", "requested": true, "origin": "crates.io", "commands": {"remove": "cargo uninstall ekphos", "upgrade": "cargo install ekphos", "info": "cargo info ekphos"}, "extra": {"profile": "release"}, "instance_id": "ekphos"},
-    {"name": "zoxide", "version": "0.9.9", "source": "cargo", "scope": "user", "path": "/home/wsl/.cargo/bin/zoxide", "bins": ["zoxide"], "installed_at": "2026-06-10T16:19:00+02:00", "installed_at_basis": "mtime:/home/wsl/.cargo/bin/zoxide", "requested": true, "origin": "crates.io", "commands": {"remove": "cargo uninstall zoxide", "upgrade": "cargo install zoxide", "info": "cargo info zoxide"}, "extra": {"profile": "release"}, "instance_id": "zoxide"},
-    {"name": "fzf", "version": null, "source": "loose", "scope": "user", "path": "/home/wsl/.local/bin/fzf", "bins": ["fzf"], "installed_at": "2025-03-02T12:00:00+02:00", "installed_at_basis": "mtime:/home/wsl/.local/bin/fzf", "requested": true, "origin": null, "commands": {"remove": "rm -- '/home/wsl/.local/bin/fzf'", "info": "file '/home/wsl/.local/bin/fzf'"}, "extra": {"kind": "elf"}, "instance_id": "/home/wsl/.local/bin/fzf"},
-    {"name": "zoxide", "version": null, "source": "loose", "scope": "user", "path": "/home/wsl/.local/bin/zoxide", "bins": ["zoxide"], "installed_at": "2025-03-01T12:00:00+02:00", "installed_at_basis": "mtime:/home/wsl/.local/bin/zoxide", "requested": true, "origin": null, "commands": {"remove": "rm -- '/home/wsl/.local/bin/zoxide'", "info": "file '/home/wsl/.local/bin/zoxide'"}, "extra": {"kind": "elf"}, "instance_id": "/home/wsl/.local/bin/zoxide"}
+    {"name": "ekphos", "version": "0.50.20", "source": "cargo", "scope": "user", "path": "/home/dev/.cargo/bin/ekphos", "bins": ["ekphos"], "installed_at": "2026-09-23T10:44:00+02:00", "installed_at_basis": "mtime:/home/dev/.cargo/bin/ekphos", "requested": true, "origin": "crates.io", "commands": {"remove": "cargo uninstall ekphos", "upgrade": "cargo install ekphos", "info": "cargo info ekphos"}, "extra": {"profile": "release"}, "instance_id": "ekphos"},
+    {"name": "zoxide", "version": "0.9.9", "source": "cargo", "scope": "user", "path": "/home/dev/.cargo/bin/zoxide", "bins": ["zoxide"], "installed_at": "2026-06-10T16:19:00+02:00", "installed_at_basis": "mtime:/home/dev/.cargo/bin/zoxide", "requested": true, "origin": "crates.io", "commands": {"remove": "cargo uninstall zoxide", "upgrade": "cargo install zoxide", "info": "cargo info zoxide"}, "extra": {"profile": "release"}, "instance_id": "zoxide"},
+    {"name": "fzf", "version": null, "source": "loose", "scope": "user", "path": "/home/dev/.local/bin/fzf", "bins": ["fzf"], "installed_at": "2025-03-02T12:00:00+02:00", "installed_at_basis": "mtime:/home/dev/.local/bin/fzf", "requested": true, "origin": null, "commands": {"remove": "rm -- '/home/dev/.local/bin/fzf'", "info": "file '/home/dev/.local/bin/fzf'"}, "extra": {"kind": "elf"}, "instance_id": "/home/dev/.local/bin/fzf"},
+    {"name": "zoxide", "version": null, "source": "loose", "scope": "user", "path": "/home/dev/.local/bin/zoxide", "bins": ["zoxide"], "installed_at": "2025-03-01T12:00:00+02:00", "installed_at_basis": "mtime:/home/dev/.local/bin/zoxide", "requested": true, "origin": null, "commands": {"remove": "rm -- '/home/dev/.local/bin/zoxide'", "info": "file '/home/dev/.local/bin/zoxide'"}, "extra": {"kind": "elf"}, "instance_id": "/home/dev/.local/bin/zoxide"}
   ],
   "duplicates": {
-    "path": ["/home/wsl/.local/bin", "/home/wsl/.cargo/bin", "/home/linuxbrew/.linuxbrew/bin", "/usr/bin", "/snap/bin"],
+    "path": ["/home/dev/.local/bin", "/home/dev/.cargo/bin", "/home/linuxbrew/.linuxbrew/bin", "/usr/bin", "/snap/bin"],
     "complete": true,
     "groups": [
-      {"command": "fzf", "runs": "/home/wsl/.local/bin/fzf", "copies": [
-        {"path": "/home/wsl/.local/bin/fzf", "also_via": [], "state": "runs", "path_index": 0, "source": "loose", "instance_id": "/home/wsl/.local/bin/fzf", "name": "fzf", "version": null},
+      {"command": "fzf", "runs": "/home/dev/.local/bin/fzf", "copies": [
+        {"path": "/home/dev/.local/bin/fzf", "also_via": [], "state": "runs", "path_index": 0, "source": "loose", "instance_id": "/home/dev/.local/bin/fzf", "name": "fzf", "version": null},
         {"path": "/home/linuxbrew/.linuxbrew/bin/fzf", "also_via": [], "state": "shadowed", "path_index": 2, "source": "brew", "instance_id": "fzf", "name": "fzf", "version": "0.74.4"}
       ]},
       {"command": "glow", "runs": "/snap/bin/glow", "copies": [
         {"path": "/snap/bin/glow", "also_via": [], "state": "runs", "path_index": 4, "source": "snap", "instance_id": "glow", "name": "glow", "version": "2.1.0"},
         {"path": "/opt/glow/bin/glow", "also_via": ["/opt/glow/current/glow"], "state": "off-path", "path_index": null, "source": null, "instance_id": null, "name": null, "version": null}
       ]},
-      {"command": "stack", "runs": "/home/wsl/.local/bin/stack", "copies": [
-        {"path": "/home/wsl/.local/bin/stack", "also_via": [], "state": "runs", "path_index": 0, "source": null, "instance_id": null, "name": null, "version": null},
+      {"command": "stack", "runs": "/home/dev/.local/bin/stack", "copies": [
+        {"path": "/home/dev/.local/bin/stack", "also_via": [], "state": "runs", "path_index": 0, "source": null, "instance_id": null, "name": null, "version": null},
         {"path": "/usr/bin/stack", "also_via": [], "state": "shadowed", "path_index": 3, "source": "apt", "instance_id": "haskell-stack:amd64", "name": "haskell-stack", "version": "2.9.3.1-1"}
       ]},
-      {"command": "zoxide", "runs": "/home/wsl/.local/bin/zoxide", "copies": [
-        {"path": "/home/wsl/.local/bin/zoxide", "also_via": [], "state": "runs", "path_index": 0, "source": "loose", "instance_id": "/home/wsl/.local/bin/zoxide", "name": "zoxide", "version": null},
-        {"path": "/home/wsl/.cargo/bin/zoxide", "also_via": [], "state": "shadowed", "path_index": 1, "source": "cargo", "instance_id": "zoxide", "name": "zoxide", "version": "0.9.9"}
+      {"command": "zoxide", "runs": "/home/dev/.local/bin/zoxide", "copies": [
+        {"path": "/home/dev/.local/bin/zoxide", "also_via": [], "state": "runs", "path_index": 0, "source": "loose", "instance_id": "/home/dev/.local/bin/zoxide", "name": "zoxide", "version": null},
+        {"path": "/home/dev/.cargo/bin/zoxide", "also_via": [], "state": "shadowed", "path_index": 1, "source": "cargo", "instance_id": "zoxide", "name": "zoxide", "version": "0.9.9"}
       ]}
     ]
   }

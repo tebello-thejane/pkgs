@@ -78,14 +78,14 @@ def test_mtime_iso_uses_lstat_by_default(tmp_path):
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("/home/wsl/.cargo/bin/ekphos", "~/.cargo/bin/ekphos"),
-    ("/home/wsl", "~"),
-    ("/home/wslx/bin", "/home/wslx/bin"),
+    ("/home/dev/.cargo/bin/ekphos", "~/.cargo/bin/ekphos"),
+    ("/home/dev", "~"),
+    ("/home/devx/bin", "/home/devx/bin"),
     ("/snap/bin/glow", "/snap/bin/glow"),
     (None, "–"),
 ])
 def test_abbrev_home(path, expected):
-    assert pkgs.abbrev_home(path, home="/home/wsl") == expected
+    assert pkgs.abbrev_home(path, home="/home/dev") == expected
 
 
 @pytest.mark.parametrize("text,width,expected", [

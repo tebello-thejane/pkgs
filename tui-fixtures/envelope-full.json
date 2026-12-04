@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "generated_at": "2026-09-23T18:21:41+02:00",
- "host": "DELL-LP-TTENEW",
+ "host": "devbox",
  "pkgs_version": "0.1.0",
  "sources": [
   {
@@ -8291,17 +8291,17 @@
    "version": "0.1.0",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/agentwatch",
+   "path": "/home/dev/.cargo/bin/agentwatch",
    "bins": [
     "agentwatch"
    ],
    "installed_at": "2026-06-10T15:37:30+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/agentwatch",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/agentwatch",
    "requested": true,
-   "origin": "path+file:///home/wsl/agentwatch",
+   "origin": "path+file:///home/dev/agentwatch",
    "commands": {
     "remove": "cargo uninstall agentwatch-tui",
-    "upgrade": "cargo install --path /home/wsl/agentwatch"
+    "upgrade": "cargo install --path /home/dev/agentwatch"
    },
    "extra": {
     "profile": "release",
@@ -8314,12 +8314,12 @@
    "version": "0.2.33",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/bend",
+   "path": "/home/dev/.cargo/bin/bend",
    "bins": [
     "bend"
    ],
    "installed_at": "2024-06-26T16:44:51+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/bend",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/bend",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8338,13 +8338,13 @@
    "version": "0.10.3",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/bootimage",
+   "path": "/home/dev/.cargo/bin/bootimage",
    "bins": [
     "bootimage",
     "cargo-bootimage"
    ],
    "installed_at": "2024-05-02T21:55:15+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/bootimage",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/bootimage",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8363,12 +8363,12 @@
    "version": "1.32.0",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/broot",
+   "path": "/home/dev/.cargo/bin/broot",
    "bins": [
     "broot"
    ],
    "installed_at": "2024-01-16T22:43:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/broot",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/broot",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8387,12 +8387,12 @@
    "version": "0.50.20",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/ekphos",
+   "path": "/home/dev/.cargo/bin/ekphos",
    "bins": [
     "ekphos"
    ],
    "installed_at": "2026-09-23T10:44:42+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/ekphos",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/ekphos",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8411,12 +8411,12 @@
    "version": "2.0.19",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/hvm",
+   "path": "/home/dev/.cargo/bin/hvm",
    "bins": [
     "hvm"
    ],
    "installed_at": "2024-06-26T17:20:32+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/hvm",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/hvm",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8435,12 +8435,12 @@
    "version": "1.58.0",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/just",
+   "path": "/home/dev/.cargo/bin/just",
    "bins": [
     "just"
    ],
    "installed_at": "2026-08-18T21:28:55+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/just",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/just",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8459,12 +8459,12 @@
    "version": "1.34.75",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/markdown-reader",
+   "path": "/home/dev/.cargo/bin/markdown-reader",
    "bins": [
     "markdown-reader"
    ],
    "installed_at": "2026-09-23T18:00:46+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/markdown-reader",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/markdown-reader",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8483,12 +8483,12 @@
    "version": "0.3.0",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/mdt",
+   "path": "/home/dev/.cargo/bin/mdt",
    "bins": [
     "mdt"
    ],
    "installed_at": "2026-09-23T17:54:40+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/mdt",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/mdt",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8507,12 +8507,12 @@
    "version": "0.3.3",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/neo",
+   "path": "/home/dev/.cargo/bin/neo",
    "bins": [
     "neo"
    ],
    "installed_at": "2026-06-10T15:49:15+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/neo",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/neo",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8531,12 +8531,12 @@
    "version": "0.6.0",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/oxker",
+   "path": "/home/dev/.cargo/bin/oxker",
    "bins": [
     "oxker"
    ],
    "installed_at": "2024-01-25T18:23:08+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/oxker",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/oxker",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8555,12 +8555,12 @@
    "version": "12.1.2",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/tokei",
+   "path": "/home/dev/.cargo/bin/tokei",
    "bins": [
     "tokei"
    ],
    "installed_at": "2024-01-16T16:42:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/tokei",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/tokei",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8579,12 +8579,12 @@
    "version": "17.12.1",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/topgrade",
+   "path": "/home/dev/.cargo/bin/topgrade",
    "bins": [
     "topgrade"
    ],
    "installed_at": "2026-09-23T15:12:41+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/topgrade",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/topgrade",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8603,12 +8603,12 @@
    "version": "0.9.1",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/treemd",
+   "path": "/home/dev/.cargo/bin/treemd",
    "bins": [
     "treemd"
    ],
    "installed_at": "2026-09-23T15:09:13+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/treemd",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/treemd",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8627,12 +8627,12 @@
    "version": "0.9.9",
    "source": "cargo",
    "scope": "user",
-   "path": "/home/wsl/.cargo/bin/zoxide",
+   "path": "/home/dev/.cargo/bin/zoxide",
    "bins": [
     "zoxide"
    ],
    "installed_at": "2026-06-10T16:19:36+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.cargo/bin/zoxide",
+   "installed_at_basis": "mtime:/home/dev/.cargo/bin/zoxide",
    "requested": true,
    "origin": "crates.io",
    "commands": {
@@ -8758,21 +8758,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/agent",
+   "path": "/home/dev/.local/bin/agent",
    "bins": [
     "agent"
    ],
    "installed_at": "2026-02-03T17:41:34+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/agent",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/agent",
    "requested": true,
-   "origin": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
+   "origin": "/home/dev/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/agent'",
-    "info": "file '/home/wsl/.local/bin/agent'"
+    "remove": "rm -- '/home/dev/.local/bin/agent'",
+    "info": "file '/home/dev/.local/bin/agent'"
    },
    "extra": {
     "kind": "script",
-    "target": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent"
+    "target": "/home/dev/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent"
    }
   },
   {
@@ -8780,17 +8780,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/aider-install",
+   "path": "/home/dev/.local/bin/aider-install",
    "bins": [
     "aider-install"
    ],
    "installed_at": "2025-05-23T09:20:51+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/aider-install",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/aider-install",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/aider-install'",
-    "info": "file '/home/wsl/.local/bin/aider-install'"
+    "remove": "rm -- '/home/dev/.local/bin/aider-install'",
+    "info": "file '/home/dev/.local/bin/aider-install'"
    },
    "extra": {
     "kind": "script",
@@ -8846,21 +8846,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/cc-picker.py",
+   "path": "/home/dev/.local/bin/cc-picker.py",
    "bins": [
     "cc-picker.py"
    ],
    "installed_at": "2026-09-17T17:48:44+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/cc-picker.py",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/cc-picker.py",
    "requested": true,
-   "origin": "/home/wsl/dev/personal/cc-picker/cc-picker.py",
+   "origin": "/home/dev/dev/personal/cc-picker/cc-picker.py",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/cc-picker.py'",
-    "info": "file '/home/wsl/.local/bin/cc-picker.py'"
+    "remove": "rm -- '/home/dev/.local/bin/cc-picker.py'",
+    "info": "file '/home/dev/.local/bin/cc-picker.py'"
    },
    "extra": {
     "kind": "script",
-    "target": "/home/wsl/dev/personal/cc-picker/cc-picker.py"
+    "target": "/home/dev/dev/personal/cc-picker/cc-picker.py"
    }
   },
   {
@@ -8868,21 +8868,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/claude",
+   "path": "/home/dev/.local/bin/claude",
    "bins": [
     "claude"
    ],
    "installed_at": "2026-09-23T07:38:24+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/claude",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/claude",
    "requested": true,
-   "origin": "/home/wsl/.local/share/claude/versions/2.1.280",
+   "origin": "/home/dev/.local/share/claude/versions/2.1.280",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/claude'",
-    "info": "file '/home/wsl/.local/bin/claude'"
+    "remove": "rm -- '/home/dev/.local/bin/claude'",
+    "info": "file '/home/dev/.local/bin/claude'"
    },
    "extra": {
     "kind": "elf",
-    "target": "/home/wsl/.local/share/claude/versions/2.1.280"
+    "target": "/home/dev/.local/share/claude/versions/2.1.280"
    }
   },
   {
@@ -8890,21 +8890,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/claude-lineage.py",
+   "path": "/home/dev/.local/bin/claude-lineage.py",
    "bins": [
     "claude-lineage.py"
    ],
    "installed_at": "2026-09-17T18:14:30+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/claude-lineage.py",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/claude-lineage.py",
    "requested": true,
-   "origin": "/home/wsl/dev/personal/cc-picker/tools/claude-lineage.py",
+   "origin": "/home/dev/dev/personal/cc-picker/tools/claude-lineage.py",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/claude-lineage.py'",
-    "info": "file '/home/wsl/.local/bin/claude-lineage.py'"
+    "remove": "rm -- '/home/dev/.local/bin/claude-lineage.py'",
+    "info": "file '/home/dev/.local/bin/claude-lineage.py'"
    },
    "extra": {
     "kind": "script",
-    "target": "/home/wsl/dev/personal/cc-picker/tools/claude-lineage.py"
+    "target": "/home/dev/dev/personal/cc-picker/tools/claude-lineage.py"
    }
   },
   {
@@ -8912,17 +8912,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/code",
+   "path": "/home/dev/.local/bin/code",
    "bins": [
     "code"
    ],
    "installed_at": "2026-06-26T16:32:18+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/code",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/code",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/code'",
-    "info": "file '/home/wsl/.local/bin/code'"
+    "remove": "rm -- '/home/dev/.local/bin/code'",
+    "info": "file '/home/dev/.local/bin/code'"
    },
    "extra": {
     "kind": "script",
@@ -8956,21 +8956,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/cursor-agent",
+   "path": "/home/dev/.local/bin/cursor-agent",
    "bins": [
     "cursor-agent"
    ],
    "installed_at": "2026-02-03T17:41:34+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/cursor-agent",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/cursor-agent",
    "requested": true,
-   "origin": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
+   "origin": "/home/dev/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/cursor-agent'",
-    "info": "file '/home/wsl/.local/bin/cursor-agent'"
+    "remove": "rm -- '/home/dev/.local/bin/cursor-agent'",
+    "info": "file '/home/dev/.local/bin/cursor-agent'"
    },
    "extra": {
     "kind": "script",
-    "target": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent"
+    "target": "/home/dev/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent"
    }
   },
   {
@@ -8978,17 +8978,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/distro",
+   "path": "/home/dev/.local/bin/distro",
    "bins": [
     "distro"
    ],
    "installed_at": "2024-06-27T19:13:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/distro",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/distro",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/distro'",
-    "info": "file '/home/wsl/.local/bin/distro'"
+    "remove": "rm -- '/home/dev/.local/bin/distro'",
+    "info": "file '/home/dev/.local/bin/distro'"
    },
    "extra": {
     "kind": "script",
@@ -9000,17 +9000,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/feedforward",
+   "path": "/home/dev/.local/bin/feedforward",
    "bins": [
     "feedforward"
    ],
    "installed_at": "2024-02-21T10:08:54+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/feedforward",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/feedforward",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/feedforward'",
-    "info": "file '/home/wsl/.local/bin/feedforward'"
+    "remove": "rm -- '/home/dev/.local/bin/feedforward'",
+    "info": "file '/home/dev/.local/bin/feedforward'"
    },
    "extra": {
     "kind": "elf",
@@ -9022,17 +9022,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/foundryctl",
+   "path": "/home/dev/.local/bin/foundryctl",
    "bins": [
     "foundryctl"
    ],
    "installed_at": "2026-07-17T21:50:14+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/foundryctl",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/foundryctl",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/foundryctl'",
-    "info": "file '/home/wsl/.local/bin/foundryctl'"
+    "remove": "rm -- '/home/dev/.local/bin/foundryctl'",
+    "info": "file '/home/dev/.local/bin/foundryctl'"
    },
    "extra": {
     "kind": "elf",
@@ -9044,17 +9044,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/gan-mnist",
+   "path": "/home/dev/.local/bin/gan-mnist",
    "bins": [
     "gan-mnist"
    ],
    "installed_at": "2024-02-21T10:08:54+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/gan-mnist",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/gan-mnist",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/gan-mnist'",
-    "info": "file '/home/wsl/.local/bin/gan-mnist'"
+    "remove": "rm -- '/home/dev/.local/bin/gan-mnist'",
+    "info": "file '/home/dev/.local/bin/gan-mnist'"
    },
    "extra": {
     "kind": "elf",
@@ -9066,17 +9066,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/goose.exe",
+   "path": "/home/dev/.local/bin/goose.exe",
    "bins": [
     "goose.exe"
    ],
    "installed_at": "2025-11-11T02:52:45+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/goose.exe",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/goose.exe",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/goose.exe'",
-    "info": "file '/home/wsl/.local/bin/goose.exe'"
+    "remove": "rm -- '/home/dev/.local/bin/goose.exe'",
+    "info": "file '/home/dev/.local/bin/goose.exe'"
    },
    "extra": {
     "kind": "windows-pe",
@@ -9088,17 +9088,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/gqt",
+   "path": "/home/dev/.local/bin/gqt",
    "bins": [
     "gqt"
    ],
    "installed_at": "2024-03-09T21:47:01+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/gqt",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/gqt",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/gqt'",
-    "info": "file '/home/wsl/.local/bin/gqt'"
+    "remove": "rm -- '/home/dev/.local/bin/gqt'",
+    "info": "file '/home/dev/.local/bin/gqt'"
    },
    "extra": {
     "kind": "script",
@@ -9110,17 +9110,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/grove",
+   "path": "/home/dev/.local/bin/grove",
    "bins": [
     "grove"
    ],
    "installed_at": "2026-05-14T12:50:58+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/grove",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/grove",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/grove'",
-    "info": "file '/home/wsl/.local/bin/grove'"
+    "remove": "rm -- '/home/dev/.local/bin/grove'",
+    "info": "file '/home/dev/.local/bin/grove'"
    },
    "extra": {
     "kind": "elf",
@@ -9154,17 +9154,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/herdr",
+   "path": "/home/dev/.local/bin/herdr",
    "bins": [
     "herdr"
    ],
    "installed_at": "2026-08-18T21:18:38+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/herdr",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/herdr",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/herdr'",
-    "info": "file '/home/wsl/.local/bin/herdr'"
+    "remove": "rm -- '/home/dev/.local/bin/herdr'",
+    "info": "file '/home/dev/.local/bin/herdr'"
    },
    "extra": {
     "kind": "elf",
@@ -9176,17 +9176,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/httpx",
+   "path": "/home/dev/.local/bin/httpx",
    "bins": [
     "httpx"
    ],
    "installed_at": "2024-06-27T19:13:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/httpx",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/httpx",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/httpx'",
-    "info": "file '/home/wsl/.local/bin/httpx'"
+    "remove": "rm -- '/home/dev/.local/bin/httpx'",
+    "info": "file '/home/dev/.local/bin/httpx'"
    },
    "extra": {
     "kind": "script",
@@ -9198,21 +9198,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/jcode",
+   "path": "/home/dev/.local/bin/jcode",
    "bins": [
     "jcode"
    ],
    "installed_at": "2026-03-06T14:23:08+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/jcode",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/jcode",
    "requested": true,
-   "origin": "/home/wsl/.jcode/builds/stable/jcode",
+   "origin": "/home/dev/.jcode/builds/stable/jcode",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/jcode'",
-    "info": "file '/home/wsl/.local/bin/jcode'"
+    "remove": "rm -- '/home/dev/.local/bin/jcode'",
+    "info": "file '/home/dev/.local/bin/jcode'"
    },
    "extra": {
     "kind": "elf",
-    "target": "/home/wsl/.jcode/builds/stable/jcode"
+    "target": "/home/dev/.jcode/builds/stable/jcode"
    }
   },
   {
@@ -9220,17 +9220,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/jdtls-reaper.sh",
+   "path": "/home/dev/.local/bin/jdtls-reaper.sh",
    "bins": [
     "jdtls-reaper.sh"
    ],
    "installed_at": "2026-06-26T12:20:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/jdtls-reaper.sh",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/jdtls-reaper.sh",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/jdtls-reaper.sh'",
-    "info": "file '/home/wsl/.local/bin/jdtls-reaper.sh'"
+    "remove": "rm -- '/home/dev/.local/bin/jdtls-reaper.sh'",
+    "info": "file '/home/dev/.local/bin/jdtls-reaper.sh'"
    },
    "extra": {
     "kind": "script",
@@ -9308,17 +9308,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/lazydocker",
+   "path": "/home/dev/.local/bin/lazydocker",
    "bins": [
     "lazydocker"
    ],
    "installed_at": "2025-06-05T23:15:25+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/lazydocker",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/lazydocker",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/lazydocker'",
-    "info": "file '/home/wsl/.local/bin/lazydocker'"
+    "remove": "rm -- '/home/dev/.local/bin/lazydocker'",
+    "info": "file '/home/dev/.local/bin/lazydocker'"
    },
    "extra": {
     "kind": "elf",
@@ -9352,17 +9352,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/libgcc_s_seh-1.dll",
+   "path": "/home/dev/.local/bin/libgcc_s_seh-1.dll",
    "bins": [
     "libgcc_s_seh-1.dll"
    ],
    "installed_at": "2025-11-11T02:52:45+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/libgcc_s_seh-1.dll",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/libgcc_s_seh-1.dll",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/libgcc_s_seh-1.dll'",
-    "info": "file '/home/wsl/.local/bin/libgcc_s_seh-1.dll'"
+    "remove": "rm -- '/home/dev/.local/bin/libgcc_s_seh-1.dll'",
+    "info": "file '/home/dev/.local/bin/libgcc_s_seh-1.dll'"
    },
    "extra": {
     "kind": "windows-pe",
@@ -9374,17 +9374,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/libstdc++-6.dll",
+   "path": "/home/dev/.local/bin/libstdc++-6.dll",
    "bins": [
     "libstdc++-6.dll"
    ],
    "installed_at": "2025-11-11T02:52:45+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/libstdc++-6.dll",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/libstdc++-6.dll",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/libstdc++-6.dll'",
-    "info": "file '/home/wsl/.local/bin/libstdc++-6.dll'"
+    "remove": "rm -- '/home/dev/.local/bin/libstdc++-6.dll'",
+    "info": "file '/home/dev/.local/bin/libstdc++-6.dll'"
    },
    "extra": {
     "kind": "windows-pe",
@@ -9396,17 +9396,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/libwinpthread-1.dll",
+   "path": "/home/dev/.local/bin/libwinpthread-1.dll",
    "bins": [
     "libwinpthread-1.dll"
    ],
    "installed_at": "2025-11-11T02:52:45+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/libwinpthread-1.dll",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/libwinpthread-1.dll",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/libwinpthread-1.dll'",
-    "info": "file '/home/wsl/.local/bin/libwinpthread-1.dll'"
+    "remove": "rm -- '/home/dev/.local/bin/libwinpthread-1.dll'",
+    "info": "file '/home/dev/.local/bin/libwinpthread-1.dll'"
    },
    "extra": {
     "kind": "windows-pe",
@@ -9418,17 +9418,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/llm",
+   "path": "/home/dev/.local/bin/llm",
    "bins": [
     "llm"
    ],
    "installed_at": "2024-06-27T19:13:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/llm",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/llm",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/llm'",
-    "info": "file '/home/wsl/.local/bin/llm'"
+    "remove": "rm -- '/home/dev/.local/bin/llm'",
+    "info": "file '/home/dev/.local/bin/llm'"
    },
    "extra": {
     "kind": "script",
@@ -9462,17 +9462,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/mnist",
+   "path": "/home/dev/.local/bin/mnist",
    "bins": [
     "mnist"
    ],
    "installed_at": "2024-02-21T10:08:54+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/mnist",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/mnist",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/mnist'",
-    "info": "file '/home/wsl/.local/bin/mnist'"
+    "remove": "rm -- '/home/dev/.local/bin/mnist'",
+    "info": "file '/home/dev/.local/bin/mnist'"
    },
    "extra": {
     "kind": "elf",
@@ -9572,17 +9572,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/openai",
+   "path": "/home/dev/.local/bin/openai",
    "bins": [
     "openai"
    ],
    "installed_at": "2024-06-27T19:13:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/openai",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/openai",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/openai'",
-    "info": "file '/home/wsl/.local/bin/openai'"
+    "remove": "rm -- '/home/dev/.local/bin/openai'",
+    "info": "file '/home/dev/.local/bin/openai'"
    },
    "extra": {
     "kind": "script",
@@ -9594,21 +9594,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/poetry",
+   "path": "/home/dev/.local/bin/poetry",
    "bins": [
     "poetry"
    ],
    "installed_at": "2025-10-16T15:39:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/poetry",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/poetry",
    "requested": true,
-   "origin": "/home/wsl/.local/share/pipx/venvs/poetry/bin/poetry",
+   "origin": "/home/dev/.local/share/pipx/venvs/poetry/bin/poetry",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/poetry'",
-    "info": "file '/home/wsl/.local/bin/poetry'"
+    "remove": "rm -- '/home/dev/.local/bin/poetry'",
+    "info": "file '/home/dev/.local/bin/poetry'"
    },
    "extra": {
     "kind": "script",
-    "target": "/home/wsl/.local/share/pipx/venvs/poetry/bin/poetry"
+    "target": "/home/dev/.local/share/pipx/venvs/poetry/bin/poetry"
    }
   },
   {
@@ -9638,21 +9638,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/python3.13",
+   "path": "/home/dev/.local/bin/python3.13",
    "bins": [
     "python3.13"
    ],
    "installed_at": "2025-10-30T16:29:18+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/python3.13",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/python3.13",
    "requested": true,
-   "origin": "/home/wsl/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13",
+   "origin": "/home/dev/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/python3.13'",
-    "info": "file '/home/wsl/.local/bin/python3.13'"
+    "remove": "rm -- '/home/dev/.local/bin/python3.13'",
+    "info": "file '/home/dev/.local/bin/python3.13'"
    },
    "extra": {
     "kind": "elf",
-    "target": "/home/wsl/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13"
+    "target": "/home/dev/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13"
    }
   },
   {
@@ -9660,21 +9660,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/python3.8",
+   "path": "/home/dev/.local/bin/python3.8",
    "bins": [
     "python3.8"
    ],
    "installed_at": "2026-08-28T11:38:01+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/python3.8",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/python3.8",
    "requested": true,
-   "origin": "/tmp/claude-1000/-mnt-c-Users-TTE-Documents-admin-timesheets-WPT-TSS-Sign-sign-timesheets-v2-sign-timesheets-v2-windows/d621479a-605a-42ea-b5f2-f97cb2aa2a09/scratchpad/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8",
+   "origin": "/tmp/scratch/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/python3.8'",
-    "info": "file '/home/wsl/.local/bin/python3.8'"
+    "remove": "rm -- '/home/dev/.local/bin/python3.8'",
+    "info": "file '/home/dev/.local/bin/python3.8'"
    },
    "extra": {
     "kind": "symlink",
-    "target": "/tmp/claude-1000/-mnt-c-Users-TTE-Documents-admin-timesheets-WPT-TSS-Sign-sign-timesheets-v2-sign-timesheets-v2-windows/d621479a-605a-42ea-b5f2-f97cb2aa2a09/scratchpad/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8"
+    "target": "/tmp/scratch/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8"
    }
   },
   {
@@ -9682,17 +9682,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/qodana",
+   "path": "/home/dev/.local/bin/qodana",
    "bins": [
     "qodana"
    ],
    "installed_at": "2023-10-09T12:46:31+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/qodana",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/qodana",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/qodana'",
-    "info": "file '/home/wsl/.local/bin/qodana'"
+    "remove": "rm -- '/home/dev/.local/bin/qodana'",
+    "info": "file '/home/dev/.local/bin/qodana'"
    },
    "extra": {
     "kind": "elf",
@@ -9704,17 +9704,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/recurrent",
+   "path": "/home/dev/.local/bin/recurrent",
    "bins": [
     "recurrent"
    ],
    "installed_at": "2024-02-21T10:08:54+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/recurrent",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/recurrent",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/recurrent'",
-    "info": "file '/home/wsl/.local/bin/recurrent'"
+    "remove": "rm -- '/home/dev/.local/bin/recurrent'",
+    "info": "file '/home/dev/.local/bin/recurrent'"
    },
    "extra": {
     "kind": "elf",
@@ -9748,21 +9748,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/session-chain.py",
+   "path": "/home/dev/.local/bin/session-chain.py",
    "bins": [
     "session-chain.py"
    ],
    "installed_at": "2026-09-17T18:14:30+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/session-chain.py",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/session-chain.py",
    "requested": true,
-   "origin": "/home/wsl/dev/personal/cc-picker/tools/session-chain.py",
+   "origin": "/home/dev/dev/personal/cc-picker/tools/session-chain.py",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/session-chain.py'",
-    "info": "file '/home/wsl/.local/bin/session-chain.py'"
+    "remove": "rm -- '/home/dev/.local/bin/session-chain.py'",
+    "info": "file '/home/dev/.local/bin/session-chain.py'"
    },
    "extra": {
     "kind": "script",
-    "target": "/home/wsl/dev/personal/cc-picker/tools/session-chain.py"
+    "target": "/home/dev/dev/personal/cc-picker/tools/session-chain.py"
    }
   },
   {
@@ -9770,17 +9770,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/shakespeare",
+   "path": "/home/dev/.local/bin/shakespeare",
    "bins": [
     "shakespeare"
    ],
    "installed_at": "2024-02-21T10:08:54+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/shakespeare",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/shakespeare",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/shakespeare'",
-    "info": "file '/home/wsl/.local/bin/shakespeare'"
+    "remove": "rm -- '/home/dev/.local/bin/shakespeare'",
+    "info": "file '/home/dev/.local/bin/shakespeare'"
    },
    "extra": {
     "kind": "elf",
@@ -9792,17 +9792,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/spf",
+   "path": "/home/dev/.local/bin/spf",
    "bins": [
     "spf"
    ],
    "installed_at": "2026-06-07T19:48:32+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/spf",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/spf",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/spf'",
-    "info": "file '/home/wsl/.local/bin/spf'"
+    "remove": "rm -- '/home/dev/.local/bin/spf'",
+    "info": "file '/home/dev/.local/bin/spf'"
    },
    "extra": {
     "kind": "elf",
@@ -9814,17 +9814,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/sqlite-utils",
+   "path": "/home/dev/.local/bin/sqlite-utils",
    "bins": [
     "sqlite-utils"
    ],
    "installed_at": "2024-06-27T19:13:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/sqlite-utils",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/sqlite-utils",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/sqlite-utils'",
-    "info": "file '/home/wsl/.local/bin/sqlite-utils'"
+    "remove": "rm -- '/home/dev/.local/bin/sqlite-utils'",
+    "info": "file '/home/dev/.local/bin/sqlite-utils'"
    },
    "extra": {
     "kind": "script",
@@ -9858,17 +9858,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/tabulate",
+   "path": "/home/dev/.local/bin/tabulate",
    "bins": [
     "tabulate"
    ],
    "installed_at": "2024-03-09T21:47:01+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/tabulate",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/tabulate",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/tabulate'",
-    "info": "file '/home/wsl/.local/bin/tabulate'"
+    "remove": "rm -- '/home/dev/.local/bin/tabulate'",
+    "info": "file '/home/dev/.local/bin/tabulate'"
    },
    "extra": {
     "kind": "script",
@@ -9880,17 +9880,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/temporal-service.exe",
+   "path": "/home/dev/.local/bin/temporal-service.exe",
    "bins": [
     "temporal-service.exe"
    ],
    "installed_at": "2025-10-28T17:03:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/temporal-service.exe",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/temporal-service.exe",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/temporal-service.exe'",
-    "info": "file '/home/wsl/.local/bin/temporal-service.exe'"
+    "remove": "rm -- '/home/dev/.local/bin/temporal-service.exe'",
+    "info": "file '/home/dev/.local/bin/temporal-service.exe'"
    },
    "extra": {
     "kind": "windows-pe",
@@ -9902,17 +9902,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/temporal.exe",
+   "path": "/home/dev/.local/bin/temporal.exe",
    "bins": [
     "temporal.exe"
    ],
    "installed_at": "2025-10-28T17:03:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/temporal.exe",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/temporal.exe",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/temporal.exe'",
-    "info": "file '/home/wsl/.local/bin/temporal.exe'"
+    "remove": "rm -- '/home/dev/.local/bin/temporal.exe'",
+    "info": "file '/home/dev/.local/bin/temporal.exe'"
    },
    "extra": {
     "kind": "windows-pe",
@@ -9924,17 +9924,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/tode",
+   "path": "/home/dev/.local/bin/tode",
    "bins": [
     "tode"
    ],
    "installed_at": "2026-08-26T09:13:27+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/tode",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/tode",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/tode'",
-    "info": "file '/home/wsl/.local/bin/tode'"
+    "remove": "rm -- '/home/dev/.local/bin/tode'",
+    "info": "file '/home/dev/.local/bin/tode'"
    },
    "extra": {
     "kind": "script",
@@ -9946,17 +9946,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/tqdm",
+   "path": "/home/dev/.local/bin/tqdm",
    "bins": [
     "tqdm"
    ],
    "installed_at": "2024-06-27T19:13:53+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/tqdm",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/tqdm",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/tqdm'",
-    "info": "file '/home/wsl/.local/bin/tqdm'"
+    "remove": "rm -- '/home/dev/.local/bin/tqdm'",
+    "info": "file '/home/dev/.local/bin/tqdm'"
    },
    "extra": {
     "kind": "script",
@@ -9990,17 +9990,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/typst",
+   "path": "/home/dev/.local/bin/typst",
    "bins": [
     "typst"
    ],
    "installed_at": "2026-08-18T17:28:29+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/typst",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/typst",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/typst'",
-    "info": "file '/home/wsl/.local/bin/typst'"
+    "remove": "rm -- '/home/dev/.local/bin/typst'",
+    "info": "file '/home/dev/.local/bin/typst'"
    },
    "extra": {
     "kind": "elf",
@@ -10034,17 +10034,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/uv",
+   "path": "/home/dev/.local/bin/uv",
    "bins": [
     "uv"
    ],
    "installed_at": "2025-10-18T23:19:58+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/uv",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/uv",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/uv'",
-    "info": "file '/home/wsl/.local/bin/uv'"
+    "remove": "rm -- '/home/dev/.local/bin/uv'",
+    "info": "file '/home/dev/.local/bin/uv'"
    },
    "extra": {
     "kind": "elf",
@@ -10056,17 +10056,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/uvx",
+   "path": "/home/dev/.local/bin/uvx",
    "bins": [
     "uvx"
    ],
    "installed_at": "2025-10-18T23:19:58+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/uvx",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/uvx",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/uvx'",
-    "info": "file '/home/wsl/.local/bin/uvx'"
+    "remove": "rm -- '/home/dev/.local/bin/uvx'",
+    "info": "file '/home/dev/.local/bin/uvx'"
    },
    "extra": {
     "kind": "elf",
@@ -10078,17 +10078,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/webi",
+   "path": "/home/dev/.local/bin/webi",
    "bins": [
     "webi"
    ],
    "installed_at": "2026-05-28T15:51:49+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/webi",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/webi",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/webi'",
-    "info": "file '/home/wsl/.local/bin/webi'"
+    "remove": "rm -- '/home/dev/.local/bin/webi'",
+    "info": "file '/home/dev/.local/bin/webi'"
    },
    "extra": {
     "kind": "script",
@@ -10100,17 +10100,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/wsl-flightrec.sh",
+   "path": "/home/dev/.local/bin/wsl-flightrec.sh",
    "bins": [
     "wsl-flightrec.sh"
    ],
    "installed_at": "2026-09-07T21:23:11+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/wsl-flightrec.sh",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/wsl-flightrec.sh",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/wsl-flightrec.sh'",
-    "info": "file '/home/wsl/.local/bin/wsl-flightrec.sh'"
+    "remove": "rm -- '/home/dev/.local/bin/wsl-flightrec.sh'",
+    "info": "file '/home/dev/.local/bin/wsl-flightrec.sh'"
    },
    "extra": {
     "kind": "script",
@@ -10122,17 +10122,17 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
+   "path": "/home/dev/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
    "bins": [
     "wsl-flightrec.sh.bak-2026-09-07"
    ],
    "installed_at": "2026-09-07T21:23:11+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
    "requested": true,
    "origin": null,
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/wsl-flightrec.sh.bak-2026-09-07'",
-    "info": "file '/home/wsl/.local/bin/wsl-flightrec.sh.bak-2026-09-07'"
+    "remove": "rm -- '/home/dev/.local/bin/wsl-flightrec.sh.bak-2026-09-07'",
+    "info": "file '/home/dev/.local/bin/wsl-flightrec.sh.bak-2026-09-07'"
    },
    "extra": {
     "kind": "script",
@@ -10144,21 +10144,21 @@
    "version": null,
    "source": "loose",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/zed",
+   "path": "/home/dev/.local/bin/zed",
    "bins": [
     "zed"
    ],
    "installed_at": "2026-08-05T17:31:37+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/zed",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/zed",
    "requested": true,
-   "origin": "/home/wsl/.local/zed.app/bin/zed",
+   "origin": "/home/dev/.local/zed.app/bin/zed",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/zed'",
-    "info": "file '/home/wsl/.local/bin/zed'"
+    "remove": "rm -- '/home/dev/.local/bin/zed'",
+    "info": "file '/home/dev/.local/bin/zed'"
    },
    "extra": {
     "kind": "elf",
-    "target": "/home/wsl/.local/zed.app/bin/zed"
+    "target": "/home/dev/.local/zed.app/bin/zed"
    }
   },
   {
@@ -10166,12 +10166,12 @@
    "version": "0.42.0",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@agentclientprotocol/claude-agent-acp",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@agentclientprotocol/claude-agent-acp",
    "bins": [
     "claude-agent-acp"
    ],
    "installed_at": "2026-06-09T09:47:14+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@agentclientprotocol/claude-agent-acp/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@agentclientprotocol/claude-agent-acp/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10180,7 +10180,7 @@
     "info": "npm view @agentclientprotocol/claude-agent-acp"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10188,13 +10188,13 @@
    "version": "7.3.54",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@kilocode/cli",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@kilocode/cli",
    "bins": [
     "kilo",
     "kilocode"
    ],
    "installed_at": "2026-06-26T16:00:35+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@kilocode/cli/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@kilocode/cli/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10203,7 +10203,7 @@
     "info": "npm view @kilocode/cli"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10211,12 +10211,12 @@
    "version": "0.70.0",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@mariozechner/pi-coding-agent",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@mariozechner/pi-coding-agent",
    "bins": [
     "pi"
    ],
    "installed_at": "2026-04-24T11:39:46+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@mariozechner/pi-coding-agent/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@mariozechner/pi-coding-agent/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10225,7 +10225,7 @@
     "info": "npm view @mariozechner/pi-coding-agent"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10233,13 +10233,13 @@
    "version": "0.0.1",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@microsoft/inshellisense",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@microsoft/inshellisense",
    "bins": [
     "inshellisense",
     "is"
    ],
    "installed_at": "2026-07-24T23:08:59+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@microsoft/inshellisense/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@microsoft/inshellisense/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10248,7 +10248,7 @@
     "info": "npm view @microsoft/inshellisense"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10256,10 +10256,10 @@
    "version": "0.0.5",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@ollama/pi-web-search",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@ollama/pi-web-search",
    "bins": [],
    "installed_at": "2026-04-24T11:40:17+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@ollama/pi-web-search/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@ollama/pi-web-search/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10268,7 +10268,7 @@
     "info": "npm view @ollama/pi-web-search"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10276,12 +10276,12 @@
    "version": "0.16.2",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@zed-industries/claude-code-acp",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@zed-industries/claude-code-acp",
    "bins": [
     "claude-code-acp"
    ],
    "installed_at": "2026-06-04T20:08:22+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/@zed-industries/claude-code-acp/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/@zed-industries/claude-code-acp/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10290,7 +10290,7 @@
     "info": "npm view @zed-industries/claude-code-acp"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10298,12 +10298,12 @@
    "version": "0.9.8",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/codeburn",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/codeburn",
    "bins": [
     "codeburn"
    ],
    "installed_at": "2026-05-14T11:35:47+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/codeburn/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/codeburn/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10312,7 +10312,7 @@
     "info": "npm view codeburn"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10320,7 +10320,7 @@
    "version": "0.34.2",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/corepack",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/corepack",
    "bins": [
     "corepack",
     "pnpm",
@@ -10329,7 +10329,7 @@
     "yarnpkg"
    ],
    "installed_at": "2025-11-06T08:00:14+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/corepack/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/corepack/package.json",
    "requested": false,
    "origin": "npm",
    "commands": {
@@ -10338,7 +10338,7 @@
     "info": "npm view corepack"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10346,12 +10346,12 @@
    "version": "0.3.44",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/dirac-cli",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/dirac-cli",
    "bins": [
     "dirac"
    ],
    "installed_at": "2026-06-03T13:58:07+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/dirac-cli/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/dirac-cli/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10360,7 +10360,7 @@
     "info": "npm view dirac-cli"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10368,13 +10368,13 @@
    "version": "11.18.0",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/npm",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/npm",
    "bins": [
     "npm",
     "npx"
    ],
    "installed_at": "2026-07-24T23:10:44+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/npm/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/npm/package.json",
    "requested": false,
    "origin": "npm",
    "commands": {
@@ -10383,7 +10383,7 @@
     "info": "npm view npm"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10391,12 +10391,12 @@
    "version": "2026.3.23-2",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/openclaw",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/openclaw",
    "bins": [
     "openclaw"
    ],
    "installed_at": "2026-03-25T13:17:25+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/openclaw/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/openclaw/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10405,7 +10405,7 @@
     "info": "npm view openclaw"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10413,12 +10413,12 @@
    "version": "0.5.1",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/penecho",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/penecho",
    "bins": [
     "penecho"
    ],
    "installed_at": "2026-07-20T14:41:40+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/penecho/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/penecho/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10427,7 +10427,7 @@
     "info": "npm view penecho"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10435,10 +10435,10 @@
    "version": "4.0.1",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/pptxgenjs",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/pptxgenjs",
    "bins": [],
    "installed_at": "2026-05-06T14:18:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/pptxgenjs/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/pptxgenjs/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10447,7 +10447,7 @@
     "info": "npm view pptxgenjs"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10455,10 +10455,10 @@
    "version": "19.2.5",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/react",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/react",
    "bins": [],
    "installed_at": "2026-05-06T14:18:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/react/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/react/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10467,7 +10467,7 @@
     "info": "npm view react"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10475,10 +10475,10 @@
    "version": "19.2.5",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/react-dom",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/react-dom",
    "bins": [],
    "installed_at": "2026-05-06T14:18:06+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/react-dom/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/react-dom/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10487,7 +10487,7 @@
     "info": "npm view react-dom"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10495,10 +10495,10 @@
    "version": "5.6.0",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/react-icons",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/react-icons",
    "bins": [],
    "installed_at": "2026-05-06T14:18:06+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/react-icons/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/react-icons/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10507,7 +10507,7 @@
     "info": "npm view react-icons"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10515,10 +10515,10 @@
    "version": "0.34.5",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/sharp",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/sharp",
    "bins": [],
    "installed_at": "2026-05-06T14:18:04+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/sharp/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/sharp/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10527,7 +10527,7 @@
     "info": "npm view sharp"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -10535,7 +10535,7 @@
    "version": "1.0.39",
    "source": "npm",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/wabt",
+   "path": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules/wabt",
    "bins": [
     "wasm-decompile",
     "wasm-interp",
@@ -10548,7 +10548,7 @@
     "wat2wasm"
    ],
    "installed_at": "2026-02-25T11:28:45+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1/lib/node_modules/wabt/package.json",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1/lib/node_modules/wabt/package.json",
    "requested": true,
    "origin": "npm",
    "commands": {
@@ -10557,7 +10557,7 @@
     "info": "npm view wabt"
    },
    "extra": {
-    "root": "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    "root": "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
    }
   },
   {
@@ -11177,12 +11177,12 @@
    "version": "0.86.1",
    "source": "uv",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/aider",
+   "path": "/home/dev/.local/bin/aider",
    "bins": [
     "aider"
    ],
    "installed_at": "2025-05-23T09:28:38+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/share/uv/tools/aider-chat/uv-receipt.toml",
+   "installed_at_basis": "mtime:/home/dev/.local/share/uv/tools/aider-chat/uv-receipt.toml",
    "requested": true,
    "origin": "python3.12",
    "commands": {
@@ -11203,13 +11203,13 @@
    "version": "4.0.1",
    "source": "uv",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/chunkhound",
+   "path": "/home/dev/.local/bin/chunkhound",
    "bins": [
     "chunkhound",
     "chunkhound-mcp"
    ],
    "installed_at": "2026-01-16T10:34:33+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/share/uv/tools/chunkhound/uv-receipt.toml",
+   "installed_at_basis": "mtime:/home/dev/.local/share/uv/tools/chunkhound/uv-receipt.toml",
    "requested": true,
    "origin": null,
    "commands": {
@@ -11229,7 +11229,7 @@
    "version": "3.1.0",
    "source": "uv",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/ccm",
+   "path": "/home/dev/.local/bin/ccm",
    "bins": [
     "ccm",
     "ccmonitor",
@@ -11238,7 +11238,7 @@
     "cmonitor"
    ],
    "installed_at": "2026-02-04T16:32:57+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/share/uv/tools/claude-monitor/uv-receipt.toml",
+   "installed_at_basis": "mtime:/home/dev/.local/share/uv/tools/claude-monitor/uv-receipt.toml",
    "requested": true,
    "origin": null,
    "commands": {
@@ -11258,12 +11258,12 @@
    "version": "2.47.0",
    "source": "uv",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/git-filter-repo",
+   "path": "/home/dev/.local/bin/git-filter-repo",
    "bins": [
     "git-filter-repo"
    ],
    "installed_at": "2026-07-27T15:33:18+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/share/uv/tools/git-filter-repo/uv-receipt.toml",
+   "installed_at_basis": "mtime:/home/dev/.local/share/uv/tools/git-filter-repo/uv-receipt.toml",
    "requested": true,
    "origin": null,
    "commands": {
@@ -11283,13 +11283,13 @@
    "version": "0.35.0",
    "source": "uv",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/rf-mcp",
+   "path": "/home/dev/.local/bin/rf-mcp",
    "bins": [
     "rf-mcp",
     "robotmcp"
    ],
    "installed_at": "2026-07-31T14:22:15+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/share/uv/tools/rf-mcp/uv-receipt.toml",
+   "installed_at_basis": "mtime:/home/dev/.local/share/uv/tools/rf-mcp/uv-receipt.toml",
    "requested": true,
    "origin": null,
    "commands": {
@@ -11309,13 +11309,13 @@
    "version": "1.3.0",
    "source": "uv",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/serena",
+   "path": "/home/dev/.local/bin/serena",
    "bins": [
     "serena",
     "serena-hooks"
    ],
    "installed_at": "2026-05-14T12:18:38+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/share/uv/tools/serena-agent/uv-receipt.toml",
+   "installed_at_basis": "mtime:/home/dev/.local/share/uv/tools/serena-agent/uv-receipt.toml",
    "requested": true,
    "origin": "3.13",
    "commands": {
@@ -11335,16 +11335,16 @@
    "version": "1.3.14",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/bun-v1.3.14",
+   "path": "/home/dev/.local/opt/bun-v1.3.14",
    "bins": [],
    "installed_at": "2026-05-28T15:52:00+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/bun-v1.3.14",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/bun-v1.3.14",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -rf -- '/home/wsl/.local/opt/bun-v1.3.14'",
+    "remove": "rm -rf -- '/home/dev/.local/opt/bun-v1.3.14'",
     "upgrade": "webi bun",
-    "info": "ls -la '/home/wsl/.local/opt/bun-v1.3.14'"
+    "info": "ls -la '/home/dev/.local/opt/bun-v1.3.14'"
    },
    "extra": {
     "versions": [
@@ -11359,18 +11359,18 @@
    "version": "2.100.0",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/gh",
+   "path": "/home/dev/.local/bin/gh",
    "bins": [
     "gh"
    ],
    "installed_at": "2026-09-08T13:23:46+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/gh",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/gh",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/gh' && rm -rf -- '/home/wsl/.local/opt/gh-v2.100.0'",
+    "remove": "rm -- '/home/dev/.local/bin/gh' && rm -rf -- '/home/dev/.local/opt/gh-v2.100.0'",
     "upgrade": "webi gh",
-    "info": "ls -la '/home/wsl/.local/opt/gh-v2.100.0'"
+    "info": "ls -la '/home/dev/.local/opt/gh-v2.100.0'"
    },
    "extra": {
     "versions": [
@@ -11386,16 +11386,16 @@
    "version": "1.27.1",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/go-v1.27.1",
+   "path": "/home/dev/.local/opt/go-v1.27.1",
    "bins": [],
    "installed_at": "2026-08-28T18:20:06+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/go-v1.27.1",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/go-v1.27.1",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -rf -- '/home/wsl/.local/opt/go-v1.27.1'",
+    "remove": "rm -rf -- '/home/dev/.local/opt/go-v1.27.1'",
     "upgrade": "webi go",
-    "info": "ls -la '/home/wsl/.local/opt/go-v1.27.1'"
+    "info": "ls -la '/home/dev/.local/opt/go-v1.27.1'"
    },
    "extra": {
     "versions": [
@@ -11410,16 +11410,16 @@
    "version": "1.27.1",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/go-bin-v1.27.1",
+   "path": "/home/dev/.local/opt/go-bin-v1.27.1",
    "bins": [],
    "installed_at": "2026-09-18T18:50:27+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/go-bin-v1.27.1",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/go-bin-v1.27.1",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -rf -- '/home/wsl/.local/opt/go-bin-v1.27.1'",
+    "remove": "rm -rf -- '/home/dev/.local/opt/go-bin-v1.27.1'",
     "upgrade": "webi go-bin",
-    "info": "ls -la '/home/wsl/.local/opt/go-bin-v1.27.1'"
+    "info": "ls -la '/home/dev/.local/opt/go-bin-v1.27.1'"
    },
    "extra": {
     "versions": [
@@ -11434,18 +11434,18 @@
    "version": "0.16.0",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/hexyl",
+   "path": "/home/dev/.local/bin/hexyl",
    "bins": [
     "hexyl"
    ],
    "installed_at": "2025-12-05T14:08:07+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/hexyl",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/hexyl",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/hexyl' && rm -rf -- '/home/wsl/.local/opt/hexyl-v0.16.0'",
+    "remove": "rm -- '/home/dev/.local/bin/hexyl' && rm -rf -- '/home/dev/.local/opt/hexyl-v0.16.0'",
     "upgrade": "webi hexyl",
-    "info": "ls -la '/home/wsl/.local/opt/hexyl-v0.16.0'"
+    "info": "ls -la '/home/dev/.local/opt/hexyl-v0.16.0'"
    },
    "extra": {
     "versions": [
@@ -11460,18 +11460,18 @@
    "version": "1.2.0",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/lsd",
+   "path": "/home/dev/.local/bin/lsd",
    "bins": [
     "lsd"
    ],
    "installed_at": "2025-11-24T15:54:23+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/lsd",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/lsd",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/lsd' && rm -rf -- '/home/wsl/.local/opt/lsd-v1.2.0'",
+    "remove": "rm -- '/home/dev/.local/bin/lsd' && rm -rf -- '/home/dev/.local/opt/lsd-v1.2.0'",
     "upgrade": "webi lsd",
-    "info": "ls -la '/home/wsl/.local/opt/lsd-v1.2.0'"
+    "info": "ls -la '/home/dev/.local/opt/lsd-v1.2.0'"
    },
    "extra": {
     "versions": [
@@ -11486,16 +11486,16 @@
    "version": "24.11.1",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/opt/node-v24.11.1",
+   "path": "/home/dev/.local/opt/node-v24.11.1",
    "bins": [],
    "installed_at": "2025-11-11T16:43:56+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/opt/node-v24.11.1",
+   "installed_at_basis": "mtime:/home/dev/.local/opt/node-v24.11.1",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -rf -- '/home/wsl/.local/opt/node-v24.11.1'",
+    "remove": "rm -rf -- '/home/dev/.local/opt/node-v24.11.1'",
     "upgrade": "webi node",
-    "info": "ls -la '/home/wsl/.local/opt/node-v24.11.1'"
+    "info": "ls -la '/home/dev/.local/opt/node-v24.11.1'"
    },
    "extra": {
     "versions": [
@@ -11510,18 +11510,18 @@
    "version": "0.6.0",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/pathman",
+   "path": "/home/dev/.local/bin/pathman",
    "bins": [
     "pathman"
    ],
    "installed_at": "2025-11-24T16:09:10+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/pathman",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/pathman",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/pathman' && rm -rf -- '/home/wsl/.local/opt/pathman-v0.6.0'",
+    "remove": "rm -- '/home/dev/.local/bin/pathman' && rm -rf -- '/home/dev/.local/opt/pathman-v0.6.0'",
     "upgrade": "webi pathman",
-    "info": "ls -la '/home/wsl/.local/opt/pathman-v0.6.0'"
+    "info": "ls -la '/home/dev/.local/opt/pathman-v0.6.0'"
    },
    "extra": {
     "versions": [
@@ -11536,18 +11536,18 @@
    "version": "0.13.0",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/trip",
+   "path": "/home/dev/.local/bin/trip",
    "bins": [
     "trip"
    ],
    "installed_at": "2025-12-03T17:08:00+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/trip",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/trip",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/trip' && rm -rf -- '/home/wsl/.local/opt/trippy-v0.13.0'",
+    "remove": "rm -- '/home/dev/.local/bin/trip' && rm -rf -- '/home/dev/.local/opt/trippy-v0.13.0'",
     "upgrade": "webi trippy",
-    "info": "ls -la '/home/wsl/.local/opt/trippy-v0.13.0'"
+    "info": "ls -la '/home/dev/.local/opt/trippy-v0.13.0'"
    },
    "extra": {
     "versions": [
@@ -11562,18 +11562,18 @@
    "version": "4.52.2",
    "source": "webi",
    "scope": "user",
-   "path": "/home/wsl/.local/bin/yq",
+   "path": "/home/dev/.local/bin/yq",
    "bins": [
     "yq"
    ],
    "installed_at": "2026-02-11T14:29:48+02:00",
-   "installed_at_basis": "mtime:/home/wsl/.local/bin/yq",
+   "installed_at_basis": "mtime:/home/dev/.local/bin/yq",
    "requested": true,
    "origin": "webi",
    "commands": {
-    "remove": "rm -- '/home/wsl/.local/bin/yq' && rm -rf -- '/home/wsl/.local/opt/yq-v4.52.2'",
+    "remove": "rm -- '/home/dev/.local/bin/yq' && rm -rf -- '/home/dev/.local/opt/yq-v4.52.2'",
     "upgrade": "webi yq",
-    "info": "ls -la '/home/wsl/.local/opt/yq-v4.52.2'"
+    "info": "ls -la '/home/dev/.local/opt/yq-v4.52.2'"
    },
    "extra": {
     "versions": [

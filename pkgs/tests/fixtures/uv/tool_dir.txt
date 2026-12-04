@@ -1,1 +1,1 @@
-/home/wsl/.local/share/uv/tools
+/home/dev/.local/share/uv/tools

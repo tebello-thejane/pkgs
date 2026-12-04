@@ -20,9 +20,9 @@
 │                      ││ installed   1 Mar 2025 12:00 · 1y ago  (mtime:~/.local/bin/zoxide)                           │
 │                      ││ path        ~/.local/bin/zoxide                                                              │
 │                      ││ bins        zoxide                                                                           │
-│                      ││  x  remove  rm -- '/home/wsl/.local/bin/zoxide'                                              │
+│                      ││  x  remove  rm -- '/home/dev/.local/bin/zoxide'                                              │
 │                      ││  u  upgrade –                                                                                │
-│                      ││  i  info    file '/home/wsl/.local/bin/zoxide'                                               │
+│                      ││  i  info    file '/home/dev/.local/bin/zoxide'                                               │
 │                      ││ ◇ zoxide runs ~/.local/bin/zoxide (loose)                                                    │
 │                      ││   also cargo 0.9.9 ~/.cargo/bin/zoxide, shadowed                                             │
 │                      ││ extra       kind: elf                                                                        │

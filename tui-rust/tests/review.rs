@@ -432,7 +432,7 @@ fn r16_every_view_draws_at_every_size_with_odd_names_and_a_loaded_diff() {
         let mut p = package(name, "cargo");
         p.instance_id = Some(format!("odd-{i}"));
         p.version = Some("1.0.0-with-a-very-long-version-string+build.12345".into());
-        p.path = Some(format!("/home/wsl/{name}/bin/{name}"));
+        p.path = Some(format!("/home/dev/{name}/bin/{name}"));
         p.bins = vec![name.to_string()];
         env.packages.push(p);
     }

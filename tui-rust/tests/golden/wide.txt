@@ -7,9 +7,9 @@
 │ 4 ● cargo       2    ││  fzf ◆            –          loose     1y ago       ~/.local/bin/fzf                 ││ path        ~/.local/bin/zoxide                        │
 │ 5 ● pipx        –    ││  glow ◆           2.1.0      snap      6d ago       /snap/bin/glow                   ││ bins        zoxide                                     │
 │ 6 ● loose       2    ││  haskell-stack ◇  2.9.3.1-1  apt       1y ago       /usr/bin/stack                   ││                                                        │
-│                      ││  libgmp10         2:6.3.0    apt       1y ago       –                                ││  x  remove  rm -- '/home/wsl/.local/bin/zoxide'        │
+│                      ││  libgmp10         2:6.3.0    apt       1y ago       –                                ││  x  remove  rm -- '/home/dev/.local/bin/zoxide'        │
 │                      ││  ripgrep          15.1.0-1   apt       10mo ago     /usr/bin/rg                      ││  u  upgrade –                                          │
-│                      ││  zoxide ◇         0.9.9      cargo     3mo ago      ~/.cargo/bin/zoxide              ││  i  info    file '/home/wsl/.local/bin/zoxide'         │
+│                      ││  zoxide ◇         0.9.9      cargo     3mo ago      ~/.cargo/bin/zoxide              ││  i  info    file '/home/dev/.local/bin/zoxide'         │
 │                      ││▌ zoxide ◆         –          loose     1y ago       ~/.local/bin/zoxide              ││                                                        │
 │                      ││                                                                                      ││ ◇ zoxide runs ~/.local/bin/zoxide (loose)              │
 │                      ││                                                                                      ││   also cargo 0.9.9 ~/.cargo/bin/zoxide, shadowed       │

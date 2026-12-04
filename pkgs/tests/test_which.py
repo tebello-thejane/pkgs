@@ -41,8 +41,8 @@ def test_symlink_chain_dangling_and_loop(tmp_path):
 
 
 def test_which_prefers_path_match():
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
-    rows = [pkg("uv", "httpx", "/home/wsl/.local/bin/httpx", ["httpx"]),
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
+    rows = [pkg("uv", "httpx", "/home/dev/.local/bin/httpx", ["httpx"]),
             pkg("loose", "httpx", "/usr/local/bin/httpx", ["httpx"])]
     r = pkgs.which_one("httpx", rows, ctx, dpkg_lookup=lambda p: None,
                        which=lambda b: "/usr/local/bin/httpx", chain=lambda p: [p])
@@ -51,9 +51,9 @@ def test_which_prefers_path_match():
 
 
 def test_which_falls_back_to_bins_then_prefix():
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
     rows = [pkg("uv", "claude-monitor", None, ["ccm"])]
-    r = pkgs.which_one("ccm", rows, ctx, dpkg_lookup=lambda p: None, which=lambda b: "/home/wsl/.local/bin/ccm", chain=lambda p: [p])
+    r = pkgs.which_one("ccm", rows, ctx, dpkg_lookup=lambda p: None, which=lambda b: "/home/dev/.local/bin/ccm", chain=lambda p: [p])
     assert r["package"]["name"] == "claude-monitor" and r["attribution"] == "uv"
     r2 = pkgs.which_one("ls", [], ctx, dpkg_lookup=lambda p: "coreutils", which=lambda b: "/usr/bin/ls", chain=lambda p: [p])
     assert r2["package"] is None and r2["attribution"] == "apt:coreutils"
@@ -70,11 +70,11 @@ def test_which_not_found():
 def test_which_local_binary_is_not_apt_by_basename():
     # R02 regression: an apt /usr/bin/tool must not own ~/.local/bin/tool
     # merely because they share a basename.
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
     rows = [pkg("apt", "tool", "/usr/bin/tool", ["tool"]),
-            pkg("loose", "tool", "/home/wsl/.local/bin/tool", ["tool"])]
+            pkg("loose", "tool", "/home/dev/.local/bin/tool", ["tool"])]
     r = pkgs.which_one("tool", rows, ctx, dpkg_lookup=lambda p: "tool",
-                       which=lambda b: "/home/wsl/.local/bin/tool", chain=lambda p: [p])
+                       which=lambda b: "/home/dev/.local/bin/tool", chain=lambda p: [p])
     assert r["package"]["source"] == "loose" and r["attribution"] == "loose"
 
 
@@ -82,7 +82,7 @@ def test_which_selected_launcher_beats_dispatcher_in_chain():
     # R02 regression: /snap/bin/glow -> /usr/bin/snap; the apt snapd record
     # at the end of the chain must not beat the snap glow record at the
     # exact path the user selected.
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
     rows = [pkg("apt", "snapd", "/usr/bin/snap", ["snap"]),
             pkg("snap", "glow", "/snap/bin/glow", ["glow"])]
     r = pkgs.which_one("glow", rows, ctx, dpkg_lookup=lambda p: None,
@@ -93,7 +93,7 @@ def test_which_selected_launcher_beats_dispatcher_in_chain():
 
 def test_which_reports_ambiguity_when_evidence_does_not_resolve():
     # two packages expose the name, neither owns the selected path
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
     rows = [pkg("uv", "a", None, ["tool"]), pkg("cargo", "b", None, ["tool"])]
     r = pkgs.which_one("tool", rows, ctx, dpkg_lookup=lambda p: None,
                        which=lambda b: "/some/other/tool", chain=lambda p: [p])
@@ -102,13 +102,13 @@ def test_which_reports_ambiguity_when_evidence_does_not_resolve():
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("/snap/bin/x", "snap"), ("/home/linuxbrew/.linuxbrew/bin/x", "brew"), ("/home/wsl/.cargo/bin/x", "cargo"),
-    ("/home/wsl/.local/share/uv/tools/t/bin/x", "uv"), ("/home/wsl/.local/opt/t-v1/bin/x", "webi"),
-    ("/var/lib/flatpak/exports/bin/x", "flatpak"), ("/home/wsl/go/bin/x", "go"), ("/home/wsl/.local/bin/x", "loose"),
+    ("/snap/bin/x", "snap"), ("/home/linuxbrew/.linuxbrew/bin/x", "brew"), ("/home/dev/.cargo/bin/x", "cargo"),
+    ("/home/dev/.local/share/uv/tools/t/bin/x", "uv"), ("/home/dev/.local/opt/t-v1/bin/x", "webi"),
+    ("/var/lib/flatpak/exports/bin/x", "flatpak"), ("/home/dev/go/bin/x", "go"), ("/home/dev/.local/bin/x", "loose"),
     ("/usr/bin/x", "apt:foo"),
 ])
 def test_attribute_path(path, expected):
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl", env={"GOPATH": "/home/wsl/go"})
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev", env={"GOPATH": "/home/dev/go"})
     assert pkgs.attribute_path(path, ctx, dpkg_lookup=lambda p: "foo") == expected
 
 

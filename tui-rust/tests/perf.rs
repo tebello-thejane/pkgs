@@ -24,7 +24,7 @@ fn big_envelope(n: usize) -> String {
         .map(|i| {
             let source = sources[i % sources.len()];
             format!(
-                r#"{{"name":"package-{i:04}-{source}","version":"1.{}.{}","source":"{source}","scope":"user","path":"/home/wsl/.local/share/{source}/bin/tool-{i}","bins":["tool-{i}","t{i}"],"installed_at":"2026-0{}-1{}T10:44:00+02:00","installed_at_basis":"manager","requested":{},"origin":null,"commands":{{"remove":"x {i}"}},"extra":{{}},"instance_id":"id-{i}"}}"#,
+                r#"{{"name":"package-{i:04}-{source}","version":"1.{}.{}","source":"{source}","scope":"user","path":"/home/dev/.local/share/{source}/bin/tool-{i}","bins":["tool-{i}","t{i}"],"installed_at":"2026-0{}-1{}T10:44:00+02:00","installed_at_basis":"manager","requested":{},"origin":null,"commands":{{"remove":"x {i}"}},"extra":{{}},"instance_id":"id-{i}"}}"#,
                 i % 40,
                 i % 7,
                 1 + i % 9,

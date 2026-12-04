@@ -366,14 +366,14 @@ def test_mtime_iso_uses_lstat_by_default(tmp_path):
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("/home/wsl/.cargo/bin/ekphos", "~/.cargo/bin/ekphos"),
-    ("/home/wsl", "~"),
-    ("/home/wslx/bin", "/home/wslx/bin"),
+    ("/home/dev/.cargo/bin/ekphos", "~/.cargo/bin/ekphos"),
+    ("/home/dev", "~"),
+    ("/home/devx/bin", "/home/devx/bin"),
     ("/snap/bin/glow", "/snap/bin/glow"),
     (None, "–"),
 ])
 def test_abbrev_home(path, expected):
-    assert pkgs.abbrev_home(path, home="/home/wsl") == expected
+    assert pkgs.abbrev_home(path, home="/home/dev") == expected
 
 
 @pytest.mark.parametrize("text,width,expected", [
@@ -609,8 +609,8 @@ def test_config_path_respects_xdg(monkeypatch, tmp_path):
 
 
 def test_expand(monkeypatch):
-    monkeypatch.setenv("HOME", "/home/wsl")
-    assert pkgs.expand("~/.local/bin") == "/home/wsl/.local/bin"
+    monkeypatch.setenv("HOME", "/home/dev")
+    assert pkgs.expand("~/.local/bin") == "/home/dev/.local/bin"
     monkeypatch.setenv("CARGO_HOME", "/x/cargo")
     assert pkgs.expand("$CARGO_HOME/bin") == "/x/cargo/bin"
 
@@ -1716,23 +1716,23 @@ FIXTURE
 ```python
 class TestCargo:
     def raw(self):
-        return {"crates2": fixture("cargo", "crates2.json"), "cargo_home": "/home/wsl/.cargo",
+        return {"crates2": fixture("cargo", "crates2.json"), "cargo_home": "/home/dev/.cargo",
                 "bin_mtimes": json.loads(fixture("cargo", "bin_mtimes.json"))}
 
     def test_ekphos_from_crates_io(self):
         pk = by_name(pkgs.CargoAdapter(ctx()).parse(self.raw()))
         e = pk["ekphos"]
         assert e.version == "0.50.20" and e.origin == "crates.io"
-        assert e.bins == ["ekphos"] and e.path == "/home/wsl/.cargo/bin/ekphos"
-        assert e.installed_at_basis == "mtime:/home/wsl/.cargo/bin/ekphos"
+        assert e.bins == ["ekphos"] and e.path == "/home/dev/.cargo/bin/ekphos"
+        assert e.installed_at_basis == "mtime:/home/dev/.cargo/bin/ekphos"
         assert e.commands == {"remove": "cargo uninstall ekphos", "upgrade": "cargo install ekphos", "info": "cargo info ekphos"}
         assert e.extra["profile"] == "release" and e.extra["target"] == "x86_64-unknown-linux-gnu" and e.extra["features"] == []
 
     def test_path_install(self):
         pk = by_name(pkgs.CargoAdapter(ctx()).parse(self.raw()))
         a = pk["agentwatch-tui"]
-        assert a.origin == "path+file:///home/wsl/agentwatch" and a.bins == ["agentwatch"]
-        assert a.commands["upgrade"] == "cargo install --path /home/wsl/agentwatch"
+        assert a.origin == "path+file:///home/dev/agentwatch" and a.bins == ["agentwatch"]
+        assert a.commands["upgrade"] == "cargo install --path /home/dev/agentwatch"
         assert "info" not in a.commands
 
     def test_git_install_synthetic(self):
@@ -1873,7 +1873,7 @@ FIXTURE
 ```python
 class TestUv:
     def raw(self):
-        return {"list": fixture("uv", "tool_list.txt"), "tool_dir": "/home/wsl/.local/share/uv/tools",
+        return {"list": fixture("uv", "tool_list.txt"), "tool_dir": "/home/dev/.local/share/uv/tools",
                 "receipts": json.loads(fixture("uv", "receipts.json"))}
 
     def test_claude_monitor_entrypoints(self):
@@ -1881,8 +1881,8 @@ class TestUv:
         cm = pk["claude-monitor"]
         assert cm.version == "3.1.0"
         assert cm.bins == ["ccm", "ccmonitor", "claude-code-monitor", "claude-monitor", "cmonitor"]
-        assert cm.path == "/home/wsl/.local/bin/ccm"
-        assert cm.installed_at_basis == "mtime:/home/wsl/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
+        assert cm.path == "/home/dev/.local/bin/ccm"
+        assert cm.installed_at_basis == "mtime:/home/dev/.local/share/uv/tools/claude-monitor/uv-receipt.toml"
         assert cm.commands == {"remove": "uv tool uninstall claude-monitor", "upgrade": "uv tool upgrade claude-monitor",
                                "info": "uv tool list"}
         assert cm.extra["requirements"] == ["claude-monitor"]
@@ -2036,7 +2036,7 @@ pnpm ls -g --depth=0 --json > tests/fixtures/pnpm/ls.json
 
 ```python
 class TestNpm:
-    ROOT = "/home/wsl/.local/opt/node-v24.11.1/lib/node_modules"
+    ROOT = "/home/dev/.local/opt/node-v24.11.1/lib/node_modules"
 
     def raw(self):
         return {"ls": fixture("npm", "ls.json"), "root": fixture("npm", "root.txt").strip(),
@@ -2074,7 +2074,7 @@ class TestNpm:
 
 class TestPnpm:
     def test_pnpm_no_dependencies_key(self):
-        raw = {"ls": fixture("pnpm", "ls.json"), "root": "/home/wsl/.local/share/pnpm/global/5/node_modules", "package_jsons": {}}
+        raw = {"ls": fixture("pnpm", "ls.json"), "root": "/home/dev/.local/share/pnpm/global/5/node_modules", "package_jsons": {}}
         assert pkgs.PnpmAdapter(ctx()).parse(raw) == []
 
     def test_pnpm_with_dependencies(self):
@@ -2214,7 +2214,7 @@ cat > tests/fixtures/pipx/list.json <<'FIXTURE'
      "package": "httpie",
      "package_version": "3.2.4",
      "apps": ["http", "https", "httpie"],
-     "app_paths": [{"__Path__": "/home/wsl/.local/bin/http", "__type__": "Path"}]
+     "app_paths": [{"__Path__": "/home/dev/.local/bin/http", "__type__": "Path"}]
     },
     "python_version": "Python 3.12.3"
    }
@@ -2229,16 +2229,16 @@ FIXTURE
 ```python
 class TestGo:
     def test_gh_binary_metadata(self):
-        raw = {"gopath": "/home/wsl/go",
-               "bins": {"/home/wsl/go/bin/gh": [fixture("go", "version_m.txt"), 1758620682.0]}}
+        raw = {"gopath": "/home/dev/go",
+               "bins": {"/home/dev/go/bin/gh": [fixture("go", "version_m.txt"), 1758620682.0]}}
         pk = by_name(pkgs.GoAdapter(ctx()).parse(raw))
         gh = pk["gh"]
         assert gh.version == "v2.100.0" and gh.origin == "github.com/cli/cli/v2"
         assert gh.extra == {"module": "github.com/cli/cli/v2", "package": "github.com/cli/cli/v2/cmd/gh", "go": "go1.26.8"}
         assert gh.commands["upgrade"] == "go install github.com/cli/cli/v2/cmd/gh@latest"
-        assert gh.commands["remove"] == "rm -- '/home/wsl/go/bin/gh'"
-        assert gh.commands["info"] == "go version -m '/home/wsl/go/bin/gh'"
-        assert gh.bins == ["gh"] and gh.path == "/home/wsl/go/bin/gh"
+        assert gh.commands["remove"] == "rm -- '/home/dev/go/bin/gh'"
+        assert gh.commands["info"] == "go version -m '/home/dev/go/bin/gh'"
+        assert gh.bins == ["gh"] and gh.path == "/home/dev/go/bin/gh"
 
     def test_non_go_binary_is_skipped(self):
         raw = {"gopath": "/g", "bins": {"/g/bin/x": ["/g/bin/x: not executable file\n", 1.0]}}
@@ -2253,7 +2253,7 @@ class TestPipx:
         pk = by_name(pkgs.PipxAdapter(ctx()).parse({"list": fixture("pipx", "list.json")}))
         h = pk["httpie"]
         assert h.version == "3.2.4" and h.bins == ["http", "https", "httpie"]
-        assert h.path == "/home/wsl/.local/bin/http" and h.origin == "Python 3.12.3"
+        assert h.path == "/home/dev/.local/bin/http" and h.origin == "Python 3.12.3"
         assert h.commands == {"remove": "pipx uninstall httpie", "upgrade": "pipx upgrade httpie", "info": "pipx list --include-injected"}
 
     def test_empty_and_malformed(self):
@@ -2404,7 +2404,7 @@ FIXTURE
 
 ```python
 class TestWebi:
-    OPT = "/home/wsl/.local/opt"
+    OPT = "/home/dev/.local/opt"
 
     def raw(self):
         s = json.loads(fixture("webi", "symlinks.json"))
@@ -2414,12 +2414,12 @@ class TestWebi:
     def test_lsd_active_version_via_symlink(self):
         pk = by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
         lsd = pk["lsd"]
-        assert lsd.version == "1.2.0" and lsd.bins == ["lsd"] and lsd.path == "/home/wsl/.local/bin/lsd"
+        assert lsd.version == "1.2.0" and lsd.bins == ["lsd"] and lsd.path == "/home/dev/.local/bin/lsd"
         assert lsd.origin == "webi" and lsd.extra["active"] is True and lsd.extra["dir"] == "lsd-v1.2.0"
-        assert lsd.installed_at_basis == "mtime:/home/wsl/.local/bin/lsd"
-        assert lsd.commands["remove"] == "rm -- '/home/wsl/.local/bin/lsd' && rm -rf -- '/home/wsl/.local/opt/lsd-v1.2.0'"
+        assert lsd.installed_at_basis == "mtime:/home/dev/.local/bin/lsd"
+        assert lsd.commands["remove"] == "rm -- '/home/dev/.local/bin/lsd' && rm -rf -- '/home/dev/.local/opt/lsd-v1.2.0'"
         assert lsd.commands["upgrade"] == "webi lsd"
-        assert lsd.commands["info"] == "ls -la '/home/wsl/.local/opt/lsd-v1.2.0'"
+        assert lsd.commands["info"] == "ls -la '/home/dev/.local/opt/lsd-v1.2.0'"
 
     def test_gh_has_two_versions_and_active_is_the_linked_one(self):
         pk = by_name(pkgs.WebiAdapter(ctx()).parse(self.raw()))
@@ -2607,22 +2607,22 @@ class TestLoose:
     def test_unclaimed_elf_listed(self):
         c = ctx()
         rows = pkgs.LooseAdapter(c).parse(self.raw())
-        uv = self.find(rows, "/home/wsl/.local/bin/uv")
+        uv = self.find(rows, "/home/dev/.local/bin/uv")
         assert uv.name == "uv" and uv.version is None and uv.bins == ["uv"] and uv.scope == "user"
         assert uv.extra["kind"] == "elf" and uv.origin is None
-        assert uv.commands == {"remove": "rm -- '/home/wsl/.local/bin/uv'", "info": "file '/home/wsl/.local/bin/uv'"}
-        assert uv.installed_at_basis == "mtime:/home/wsl/.local/bin/uv"
+        assert uv.commands == {"remove": "rm -- '/home/dev/.local/bin/uv'", "info": "file '/home/dev/.local/bin/uv'"}
+        assert uv.installed_at_basis == "mtime:/home/dev/.local/bin/uv"
 
     def test_claimed_paths_are_skipped(self):
         c = ctx()
-        c.claimed.add("/home/wsl/.local/bin/uv")
+        c.claimed.add("/home/dev/.local/bin/uv")
         rows = pkgs.LooseAdapter(c).parse(self.raw())
-        assert not [p for p in rows if p.path == "/home/wsl/.local/bin/uv"]
+        assert not [p for p in rows if p.path == "/home/dev/.local/bin/uv"]
 
     def test_symlink_origin_is_target(self):
         rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
-        claude = self.find(rows, "/home/wsl/.local/bin/claude")
-        assert claude.origin.startswith("/home/wsl/.local/share/claude/versions/")
+        claude = self.find(rows, "/home/dev/.local/bin/claude")
+        assert claude.origin.startswith("/home/dev/.local/share/claude/versions/")
         assert claude.extra["target"] == claude.origin and claude.extra["kind"] == "elf"
 
     def test_loose_dangling_symlink(self):
@@ -2632,7 +2632,7 @@ class TestLoose:
 
     def test_windows_pe(self):
         rows = pkgs.LooseAdapter(ctx()).parse(self.raw())
-        assert self.find(rows, "/home/wsl/.local/bin/goose.exe").extra["kind"] == "windows-pe"
+        assert self.find(rows, "/home/dev/.local/bin/goose.exe").extra["kind"] == "windows-pe"
 
     def test_probe_version_used_when_present(self):
         raw = {"entries": [{"path": "/x/bin/t", "is_symlink": False, "target": None, "mtime": 1.0, "head": "7f454c46", "version": "t 9.9"}]}
@@ -2975,10 +2975,10 @@ def pkg(source, name, version="1", path=None, bins=(), installed_at=None, reques
 
 ROWS = [
     pkg("snap", "glow", "2.1.1", "/snap/bin/glow", ["glow"], "2026-09-17T01:29:47+02:00"),
-    pkg("cargo", "ekphos", "0.50.20", "/home/wsl/.cargo/bin/ekphos", ["ekphos"], "2026-09-23T10:44:42+02:00"),
-    pkg("uv", "httpx", "0.27.0", "/home/wsl/.local/bin/httpx", ["httpx"], "2026-01-10T09:00:00+02:00"),
-    pkg("loose", "httpx", None, "/home/wsl/.local/bin/httpx-old", ["httpx-old"]),
-    pkg("uv", "claude-monitor", "3.1.0", "/home/wsl/.local/bin/ccm", ["ccm", "cmonitor"], "2026-02-04T12:00:00+02:00"),
+    pkg("cargo", "ekphos", "0.50.20", "/home/dev/.cargo/bin/ekphos", ["ekphos"], "2026-09-23T10:44:42+02:00"),
+    pkg("uv", "httpx", "0.27.0", "/home/dev/.local/bin/httpx", ["httpx"], "2026-01-10T09:00:00+02:00"),
+    pkg("loose", "httpx", None, "/home/dev/.local/bin/httpx-old", ["httpx-old"]),
+    pkg("uv", "claude-monitor", "3.1.0", "/home/dev/.local/bin/ccm", ["ccm", "cmonitor"], "2026-02-04T12:00:00+02:00"),
 ]
 SOURCES = [pkgs.Source("snap", "Snap", True, True, 1, 10), pkgs.Source("cargo", "Cargo", True, True, 1, 5),
            pkgs.Source("uv", "uv tool", True, True, 2, 7), pkgs.Source("loose", "Loose files", True, True, 1, 3),
@@ -3452,8 +3452,8 @@ def test_symlink_chain_dangling_and_loop(tmp_path):
 
 
 def test_which_prefers_path_match():
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
-    rows = [pkg("uv", "httpx", "/home/wsl/.local/bin/httpx", ["httpx"]),
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
+    rows = [pkg("uv", "httpx", "/home/dev/.local/bin/httpx", ["httpx"]),
             pkg("loose", "httpx", "/usr/local/bin/httpx", ["httpx"])]
     r = pkgs.which_one("httpx", rows, ctx, dpkg_lookup=lambda p: None,
                        which=lambda b: "/usr/local/bin/httpx", chain=lambda p: [p])
@@ -3462,9 +3462,9 @@ def test_which_prefers_path_match():
 
 
 def test_which_falls_back_to_bins_then_prefix():
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl")
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev")
     rows = [pkg("uv", "claude-monitor", None, ["ccm"])]
-    r = pkgs.which_one("ccm", rows, ctx, dpkg_lookup=lambda p: None, which=lambda b: "/home/wsl/.local/bin/ccm", chain=lambda p: [p])
+    r = pkgs.which_one("ccm", rows, ctx, dpkg_lookup=lambda p: None, which=lambda b: "/home/dev/.local/bin/ccm", chain=lambda p: [p])
     assert r["package"]["name"] == "claude-monitor" and r["attribution"] == "uv"
     r2 = pkgs.which_one("ls", [], ctx, dpkg_lookup=lambda p: "coreutils", which=lambda b: "/usr/bin/ls", chain=lambda p: [p])
     assert r2["package"] is None and r2["attribution"] == "apt:coreutils"
@@ -3479,13 +3479,13 @@ def test_which_not_found():
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("/snap/bin/x", "snap"), ("/home/linuxbrew/.linuxbrew/bin/x", "brew"), ("/home/wsl/.cargo/bin/x", "cargo"),
-    ("/home/wsl/.local/share/uv/tools/t/bin/x", "uv"), ("/home/wsl/.local/opt/t-v1/bin/x", "webi"),
-    ("/var/lib/flatpak/exports/bin/x", "flatpak"), ("/home/wsl/go/bin/x", "go"), ("/home/wsl/.local/bin/x", "loose"),
+    ("/snap/bin/x", "snap"), ("/home/linuxbrew/.linuxbrew/bin/x", "brew"), ("/home/dev/.cargo/bin/x", "cargo"),
+    ("/home/dev/.local/share/uv/tools/t/bin/x", "uv"), ("/home/dev/.local/opt/t-v1/bin/x", "webi"),
+    ("/var/lib/flatpak/exports/bin/x", "flatpak"), ("/home/dev/go/bin/x", "go"), ("/home/dev/.local/bin/x", "loose"),
     ("/usr/bin/x", "apt:foo"),
 ])
 def test_attribute_path(path, expected):
-    ctx = pkgs.Context(config=pkgs.Config(), home="/home/wsl", env={"GOPATH": "/home/wsl/go"})
+    ctx = pkgs.Context(config=pkgs.Config(), home="/home/dev", env={"GOPATH": "/home/dev/go"})
     assert pkgs.attribute_path(path, ctx, dpkg_lookup=lambda p: "foo") == expected
 
 

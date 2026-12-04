@@ -22,10 +22,10 @@ def pkg(source, name, version="1", path=None, bins=(), installed_at=None, reques
 
 ROWS = [
     pkg("snap", "glow", "2.1.1", "/snap/bin/glow", ["glow"], "2026-09-17T01:29:47+02:00"),
-    pkg("cargo", "ekphos", "0.50.20", "/home/wsl/.cargo/bin/ekphos", ["ekphos"], "2026-09-23T10:44:42+02:00"),
-    pkg("uv", "httpx", "0.27.0", "/home/wsl/.local/bin/httpx", ["httpx"], "2026-01-10T09:00:00+02:00"),
-    pkg("loose", "httpx", None, "/home/wsl/.local/bin/httpx-old", ["httpx-old"]),
-    pkg("uv", "claude-monitor", "3.1.0", "/home/wsl/.local/bin/ccm", ["ccm", "cmonitor"], "2026-02-04T12:00:00+02:00"),
+    pkg("cargo", "ekphos", "0.50.20", "/home/dev/.cargo/bin/ekphos", ["ekphos"], "2026-09-23T10:44:42+02:00"),
+    pkg("uv", "httpx", "0.27.0", "/home/dev/.local/bin/httpx", ["httpx"], "2026-01-10T09:00:00+02:00"),
+    pkg("loose", "httpx", None, "/home/dev/.local/bin/httpx-old", ["httpx-old"]),
+    pkg("uv", "claude-monitor", "3.1.0", "/home/dev/.local/bin/ccm", ["ccm", "cmonitor"], "2026-02-04T12:00:00+02:00"),
 ]
 SOURCES = [pkgs.Source("snap", "Snap", True, True, 1, 10), pkgs.Source("cargo", "Cargo", True, True, 1, 5),
            pkgs.Source("uv", "uv tool", True, True, 2, 7), pkgs.Source("loose", "Loose files", True, True, 1, 3),
@@ -93,9 +93,9 @@ def test_sort_version_on_shipped_full_fixture():
 
 
 def test_table_piped_no_truncation(monkeypatch):
-    # Paths in ROWS are literal /home/wsl/... captures; pin HOME so the
+    # Paths in ROWS are literal /home/dev/... captures; pin HOME so the
     # abbreviation assertion is not environment-coupled.
-    monkeypatch.setattr(pkgs, "HOME", "/home/wsl")
+    monkeypatch.setattr(pkgs, "HOME", "/home/dev")
     text = pkgs.render_table(ROWS, ["name", "version", "source", "installed", "path"], width=None,
                              installed_fmt=lambda p: "–")
     lines = text.splitlines()

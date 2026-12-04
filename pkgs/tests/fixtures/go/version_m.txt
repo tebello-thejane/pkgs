@@ -1,4 +1,4 @@
-/home/wsl/.local/opt/gh-v2.100.0/bin/gh: go1.26.8
+/home/dev/.local/opt/gh-v2.100.0/bin/gh: go1.26.8
 	path	github.com/cli/cli/v2/cmd/gh
 	mod	github.com/cli/cli/v2	v2.100.0	
 	dep	charm.land/bubbles/v2	v2.2.1	h1:Fq1+qm5hV6GkvzLQDhCBpXXE5tLgvh1PRriCLwSvIQU=

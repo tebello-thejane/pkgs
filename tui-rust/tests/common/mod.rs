@@ -75,11 +75,11 @@ pub struct Harness {
 
 pub fn options() -> Options {
     Options {
-        home: "/home/wsl".to_string(),
+        home: "/home/dev".to_string(),
         only_sources: None,
         use_cache: true,
         query: String::new(),
-        pkgs_bin: Some("/home/wsl/.local/bin/pkgs".to_string()),
+        pkgs_bin: Some("/home/dev/.local/bin/pkgs".to_string()),
     }
 }
 

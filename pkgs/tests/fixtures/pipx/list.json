@@ -7,7 +7,7 @@
      "package": "httpie",
      "package_version": "3.2.4",
      "apps": ["http", "https", "httpie"],
-     "app_paths": [{"__Path__": "/home/wsl/.local/bin/http", "__type__": "Path"}]
+     "app_paths": [{"__Path__": "/home/dev/.local/bin/http", "__type__": "Path"}]
     },
     "python_version": "Python 3.12.3"
    }

@@ -70,8 +70,8 @@ def test_config_path_respects_xdg(monkeypatch, tmp_path):
 
 
 def test_expand(monkeypatch):
-    monkeypatch.setenv("HOME", "/home/wsl")
-    assert pkgs.expand("~/.local/bin") == "/home/wsl/.local/bin"
+    monkeypatch.setenv("HOME", "/home/dev")
+    assert pkgs.expand("~/.local/bin") == "/home/dev/.local/bin"
     monkeypatch.setenv("CARGO_HOME", "/x/cargo")
     assert pkgs.expand("$CARGO_HOME/bin") == "/x/cargo/bin"
 

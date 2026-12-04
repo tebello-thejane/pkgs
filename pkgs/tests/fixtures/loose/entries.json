@@ -1,15 +1,15 @@
 {
  "entries": [
   {
-   "path": "/home/wsl/.local/bin/ccmonitor",
+   "path": "/home/dev/.local/bin/ccmonitor",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/ccmonitor",
+   "target": "/home/dev/.local/share/uv/tools/claude-monitor/bin/ccmonitor",
    "mtime": 1770215577.353334,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/fzf",
+   "path": "/home/dev/.local/bin/fzf",
    "is_symlink": false,
    "target": null,
    "mtime": 1775279688.0,
@@ -17,7 +17,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/sqlite-utils",
+   "path": "/home/dev/.local/bin/sqlite-utils",
    "is_symlink": false,
    "target": null,
    "mtime": 1719508433.9156704,
@@ -25,7 +25,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/gqt",
+   "path": "/home/dev/.local/bin/gqt",
    "is_symlink": false,
    "target": null,
    "mtime": 1710013621.1012938,
@@ -33,23 +33,23 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/python3.8",
+   "path": "/home/dev/.local/bin/python3.8",
    "is_symlink": true,
-   "target": "/tmp/claude-1000/-mnt-c-Users-TTE-Documents-admin-timesheets-WPT-TSS-Sign-sign-timesheets-v2-sign-timesheets-v2-windows/d621479a-605a-42ea-b5f2-f97cb2aa2a09/scratchpad/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8",
+   "target": "/tmp/scratch/uv-python/cpython-3.8.20-linux-x86_64-gnu/bin/python3.8",
    "mtime": 1787909881.4085603,
    "head": "",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/agent",
+   "path": "/home/dev/.local/bin/agent",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
+   "target": "/home/dev/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
    "mtime": 1770133294.2717006,
    "head": "23212f75",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/recurrent",
+   "path": "/home/dev/.local/bin/recurrent",
    "is_symlink": false,
    "target": null,
    "mtime": 1708502934.8869781,
@@ -57,7 +57,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/shakespeare",
+   "path": "/home/dev/.local/bin/shakespeare",
    "is_symlink": false,
    "target": null,
    "mtime": 1708502934.9169784,
@@ -65,15 +65,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/pathman",
+   "path": "/home/dev/.local/bin/pathman",
    "is_symlink": true,
-   "target": "/home/wsl/.local/opt/pathman-v0.6.0/bin/pathman",
+   "target": "/home/dev/.local/opt/pathman-v0.6.0/bin/pathman",
    "mtime": 1763993350.9304905,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/herdr",
+   "path": "/home/dev/.local/bin/herdr",
    "is_symlink": false,
    "target": null,
    "mtime": 1787080718.3267326,
@@ -81,7 +81,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/libwinpthread-1.dll",
+   "path": "/home/dev/.local/bin/libwinpthread-1.dll",
    "is_symlink": false,
    "target": null,
    "mtime": 1762822365.0,
@@ -89,7 +89,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/stack",
+   "path": "/home/dev/.local/bin/stack",
    "is_symlink": false,
    "target": null,
    "mtime": 1708502122.713097,
@@ -97,7 +97,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/distro",
+   "path": "/home/dev/.local/bin/distro",
    "is_symlink": false,
    "target": null,
    "mtime": 1719508433.4856722,
@@ -105,23 +105,23 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/claude-monitor",
+   "path": "/home/dev/.local/bin/claude-monitor",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/claude-monitor",
+   "target": "/home/dev/.local/share/uv/tools/claude-monitor/bin/claude-monitor",
    "mtime": 1770215577.353334,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/session-chain.py",
+   "path": "/home/dev/.local/bin/session-chain.py",
    "is_symlink": true,
-   "target": "/home/wsl/dev/personal/cc-picker/tools/session-chain.py",
+   "target": "/home/dev/dev/personal/cc-picker/tools/session-chain.py",
    "mtime": 1789661670.8483684,
    "head": "23212f75",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/uv",
+   "path": "/home/dev/.local/bin/uv",
    "is_symlink": false,
    "target": null,
    "mtime": 1760822398.0,
@@ -129,47 +129,47 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/python3.13",
+   "path": "/home/dev/.local/bin/python3.13",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13",
+   "target": "/home/dev/.local/share/uv/python/cpython-3.13.9-linux-x86_64-gnu/bin/python3.13",
    "mtime": 1761834558.1794527,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/serena",
+   "path": "/home/dev/.local/bin/serena",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/serena-agent/bin/serena",
+   "target": "/home/dev/.local/share/uv/tools/serena-agent/bin/serena",
    "mtime": 1778753918.8407447,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/aider",
+   "path": "/home/dev/.local/bin/aider",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/aider-chat/bin/aider",
+   "target": "/home/dev/.local/share/uv/tools/aider-chat/bin/aider",
    "mtime": 1747985318.9796593,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/poetry",
+   "path": "/home/dev/.local/bin/poetry",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/pipx/venvs/poetry/bin/poetry",
+   "target": "/home/dev/.local/share/pipx/venvs/poetry/bin/poetry",
    "mtime": 1760621944.7639327,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/hexyl",
+   "path": "/home/dev/.local/bin/hexyl",
    "is_symlink": true,
-   "target": "/home/wsl/.local/opt/hexyl-v0.16.0/bin/hexyl",
+   "target": "/home/dev/.local/opt/hexyl-v0.16.0/bin/hexyl",
    "mtime": 1764936487.950216,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/goose.exe",
+   "path": "/home/dev/.local/bin/goose.exe",
    "is_symlink": false,
    "target": null,
    "mtime": 1762822365.0,
@@ -177,7 +177,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/typst",
+   "path": "/home/dev/.local/bin/typst",
    "is_symlink": false,
    "target": null,
    "mtime": 1787066909.8134573,
@@ -185,23 +185,23 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/git-filter-repo",
+   "path": "/home/dev/.local/bin/git-filter-repo",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/git-filter-repo/bin/git-filter-repo",
+   "target": "/home/dev/.local/share/uv/tools/git-filter-repo/bin/git-filter-repo",
    "mtime": 1785159198.6211834,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/yq",
+   "path": "/home/dev/.local/bin/yq",
    "is_symlink": true,
-   "target": "/home/wsl/.local/opt/yq-v4.52.2/bin/yq",
+   "target": "/home/dev/.local/opt/yq-v4.52.2/bin/yq",
    "mtime": 1770812988.9178379,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/httpx",
+   "path": "/home/dev/.local/bin/httpx",
    "is_symlink": false,
    "target": null,
    "mtime": 1719508433.5956717,
@@ -209,15 +209,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/claude-lineage.py",
+   "path": "/home/dev/.local/bin/claude-lineage.py",
    "is_symlink": true,
-   "target": "/home/wsl/dev/personal/cc-picker/tools/claude-lineage.py",
+   "target": "/home/dev/dev/personal/cc-picker/tools/claude-lineage.py",
    "mtime": 1789661670.8483684,
    "head": "23212f75",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/tode",
+   "path": "/home/dev/.local/bin/tode",
    "is_symlink": false,
    "target": null,
    "mtime": 1787728407.519159,
@@ -225,7 +225,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/temporal-service.exe",
+   "path": "/home/dev/.local/bin/temporal-service.exe",
    "is_symlink": false,
    "target": null,
    "mtime": 1761663784.0,
@@ -233,15 +233,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/cursor-agent",
+   "path": "/home/dev/.local/bin/cursor-agent",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
+   "target": "/home/dev/.local/share/cursor-agent/versions/2026.01.28-fd13201/cursor-agent",
    "mtime": 1770133294.2717006,
    "head": "23212f75",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
+   "path": "/home/dev/.local/bin/wsl-flightrec.sh.bak-2026-09-07",
    "is_symlink": false,
    "target": null,
    "mtime": 1788808991.2550766,
@@ -249,7 +249,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/openai",
+   "path": "/home/dev/.local/bin/openai",
    "is_symlink": false,
    "target": null,
    "mtime": 1719508433.8556707,
@@ -257,7 +257,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/llm",
+   "path": "/home/dev/.local/bin/llm",
    "is_symlink": false,
    "target": null,
    "mtime": 1719508433.9456704,
@@ -265,7 +265,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/grove",
+   "path": "/home/dev/.local/bin/grove",
    "is_symlink": false,
    "target": null,
    "mtime": 1778755858.640747,
@@ -273,39 +273,39 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/gh",
+   "path": "/home/dev/.local/bin/gh",
    "is_symlink": true,
-   "target": "/home/wsl/.local/opt/gh-v2.100.0/bin/gh",
+   "target": "/home/dev/.local/opt/gh-v2.100.0/bin/gh",
    "mtime": 1788866626.689559,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/robotmcp",
+   "path": "/home/dev/.local/bin/robotmcp",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/rf-mcp/bin/robotmcp",
+   "target": "/home/dev/.local/share/uv/tools/rf-mcp/bin/robotmcp",
    "mtime": 1785500535.2480912,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/lsd",
+   "path": "/home/dev/.local/bin/lsd",
    "is_symlink": true,
-   "target": "/home/wsl/.local/opt/lsd-v1.2.0/bin/lsd",
+   "target": "/home/dev/.local/opt/lsd-v1.2.0/bin/lsd",
    "mtime": 1763992463.2421503,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/rf-mcp",
+   "path": "/home/dev/.local/bin/rf-mcp",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/rf-mcp/bin/rf-mcp",
+   "target": "/home/dev/.local/share/uv/tools/rf-mcp/bin/rf-mcp",
    "mtime": 1785500535.2480912,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/lazydocker",
+   "path": "/home/dev/.local/bin/lazydocker",
    "is_symlink": false,
    "target": null,
    "mtime": 1749158125.1821494,
@@ -313,15 +313,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/claude",
+   "path": "/home/dev/.local/bin/claude",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/claude/versions/2.1.280",
+   "target": "/home/dev/.local/share/claude/versions/2.1.280",
    "mtime": 1790141904.7350056,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/wsl-flightrec.sh",
+   "path": "/home/dev/.local/bin/wsl-flightrec.sh",
    "is_symlink": false,
    "target": null,
    "mtime": 1788808991.2645173,
@@ -329,15 +329,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/claude-code-monitor",
+   "path": "/home/dev/.local/bin/claude-code-monitor",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/claude-code-monitor",
+   "target": "/home/dev/.local/share/uv/tools/claude-monitor/bin/claude-code-monitor",
    "mtime": 1770215577.353334,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/webi",
+   "path": "/home/dev/.local/bin/webi",
    "is_symlink": false,
    "target": null,
    "mtime": 1779976309.7736862,
@@ -345,7 +345,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/libgcc_s_seh-1.dll",
+   "path": "/home/dev/.local/bin/libgcc_s_seh-1.dll",
    "is_symlink": false,
    "target": null,
    "mtime": 1762822365.0,
@@ -353,7 +353,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/feedforward",
+   "path": "/home/dev/.local/bin/feedforward",
    "is_symlink": false,
    "target": null,
    "mtime": 1708502934.7969775,
@@ -361,7 +361,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/uvx",
+   "path": "/home/dev/.local/bin/uvx",
    "is_symlink": false,
    "target": null,
    "mtime": 1760822398.0,
@@ -369,23 +369,23 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/chunkhound",
+   "path": "/home/dev/.local/bin/chunkhound",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/chunkhound/bin/chunkhound",
+   "target": "/home/dev/.local/share/uv/tools/chunkhound/bin/chunkhound",
    "mtime": 1768552473.0661957,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/jcode",
+   "path": "/home/dev/.local/bin/jcode",
    "is_symlink": true,
-   "target": "/home/wsl/.jcode/builds/stable/jcode",
+   "target": "/home/dev/.jcode/builds/stable/jcode",
    "mtime": 1772799788.751327,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/spf",
+   "path": "/home/dev/.local/bin/spf",
    "is_symlink": false,
    "target": null,
    "mtime": 1780854512.9816575,
@@ -393,15 +393,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/cmonitor",
+   "path": "/home/dev/.local/bin/cmonitor",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/cmonitor",
+   "target": "/home/dev/.local/share/uv/tools/claude-monitor/bin/cmonitor",
    "mtime": 1770215577.353334,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/code",
+   "path": "/home/dev/.local/bin/code",
    "is_symlink": false,
    "target": null,
    "mtime": 1782484338.4283693,
@@ -409,7 +409,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/temporal.exe",
+   "path": "/home/dev/.local/bin/temporal.exe",
    "is_symlink": false,
    "target": null,
    "mtime": 1761663784.0,
@@ -417,15 +417,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/cc-picker.py",
+   "path": "/home/dev/.local/bin/cc-picker.py",
    "is_symlink": true,
-   "target": "/home/wsl/dev/personal/cc-picker/cc-picker.py",
+   "target": "/home/dev/dev/personal/cc-picker/cc-picker.py",
    "mtime": 1789660124.7966719,
    "head": "23212f75",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/tabulate",
+   "path": "/home/dev/.local/bin/tabulate",
    "is_symlink": false,
    "target": null,
    "mtime": 1710013621.0812936,
@@ -433,7 +433,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/tqdm",
+   "path": "/home/dev/.local/bin/tqdm",
    "is_symlink": false,
    "target": null,
    "mtime": 1719508433.2356732,
@@ -441,7 +441,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/foundryctl",
+   "path": "/home/dev/.local/bin/foundryctl",
    "is_symlink": false,
    "target": null,
    "mtime": 1784317814.1278293,
@@ -449,7 +449,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/zoxide",
+   "path": "/home/dev/.local/bin/zoxide",
    "is_symlink": false,
    "target": null,
    "mtime": 1761183153.5768423,
@@ -457,23 +457,23 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/serena-hooks",
+   "path": "/home/dev/.local/bin/serena-hooks",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/serena-agent/bin/serena-hooks",
+   "target": "/home/dev/.local/share/uv/tools/serena-agent/bin/serena-hooks",
    "mtime": 1778753918.8407447,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/ccm",
+   "path": "/home/dev/.local/bin/ccm",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/claude-monitor/bin/ccm",
+   "target": "/home/dev/.local/share/uv/tools/claude-monitor/bin/ccm",
    "mtime": 1770215577.353334,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/qodana",
+   "path": "/home/dev/.local/bin/qodana",
    "is_symlink": false,
    "target": null,
    "mtime": 1696848391.0,
@@ -481,7 +481,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/libstdc++-6.dll",
+   "path": "/home/dev/.local/bin/libstdc++-6.dll",
    "is_symlink": false,
    "target": null,
    "mtime": 1762822365.0,
@@ -489,15 +489,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/zed",
+   "path": "/home/dev/.local/bin/zed",
    "is_symlink": true,
-   "target": "/home/wsl/.local/zed.app/bin/zed",
+   "target": "/home/dev/.local/zed.app/bin/zed",
    "mtime": 1785943897.8979058,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/gan-mnist",
+   "path": "/home/dev/.local/bin/gan-mnist",
    "is_symlink": false,
    "target": null,
    "mtime": 1708502934.8269777,
@@ -505,15 +505,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/trip",
+   "path": "/home/dev/.local/bin/trip",
    "is_symlink": true,
-   "target": "/home/wsl/.local/opt/trippy-v0.13.0/bin/trip",
+   "target": "/home/dev/.local/opt/trippy-v0.13.0/bin/trip",
    "mtime": 1764774480.0202756,
    "head": "7f454c46",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/aider-install",
+   "path": "/home/dev/.local/bin/aider-install",
    "is_symlink": false,
    "target": null,
    "mtime": 1747984851.01118,
@@ -521,7 +521,7 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/jdtls-reaper.sh",
+   "path": "/home/dev/.local/bin/jdtls-reaper.sh",
    "is_symlink": false,
    "target": null,
    "mtime": 1782469253.8706522,
@@ -529,15 +529,15 @@
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/chunkhound-mcp",
+   "path": "/home/dev/.local/bin/chunkhound-mcp",
    "is_symlink": true,
-   "target": "/home/wsl/.local/share/uv/tools/chunkhound/bin/chunkhound-mcp",
+   "target": "/home/dev/.local/share/uv/tools/chunkhound/bin/chunkhound-mcp",
    "mtime": 1768552473.0661957,
    "head": "23212f68",
    "version": null
   },
   {
-   "path": "/home/wsl/.local/bin/mnist",
+   "path": "/home/dev/.local/bin/mnist",
    "is_symlink": false,
    "target": null,
    "mtime": 1708502934.856978,

@@ -244,7 +244,7 @@ JSON shapes (consumed by the TUI):
 
 ```json
 // pkgs snapshot --json
-{"schema": 1, "id": "20260923T150000-baseline", "path": "/home/wsl/.local/state/pkgs/snapshots/20260923T150000-baseline.json", "packages": 461, "complete": true, "errors": {}}
+{"schema": 1, "id": "20260923T150000-baseline", "path": "/home/dev/.local/state/pkgs/snapshots/20260923T150000-baseline.json", "packages": 461, "complete": true, "errors": {}}
 
 // pkgs diff --json
 {"schema": 1, "baseline": "20260923T150000-baseline",
@@ -476,16 +476,16 @@ to every other copy.
 
 ```json
 {
-  "path": ["/home/wsl/.local/bin", "/home/wsl/.opencode/bin", "/home/wsl/.cargo/bin", "…"],
+  "path": ["/home/dev/.local/bin", "/home/dev/.opencode/bin", "/home/dev/.cargo/bin", "…"],
   "complete": true,
   "groups": [
     {
       "command": "zoxide",
-      "runs": "/home/wsl/.local/bin/zoxide",
+      "runs": "/home/dev/.local/bin/zoxide",
       "copies": [
-        {"path": "/home/wsl/.local/bin/zoxide", "also_via": [], "state": "runs", "path_index": 0,
-         "source": "loose", "instance_id": "/home/wsl/.local/bin/zoxide", "name": "zoxide", "version": null},
-        {"path": "/home/wsl/.cargo/bin/zoxide", "also_via": [], "state": "shadowed", "path_index": 2,
+        {"path": "/home/dev/.local/bin/zoxide", "also_via": [], "state": "runs", "path_index": 0,
+         "source": "loose", "instance_id": "/home/dev/.local/bin/zoxide", "name": "zoxide", "version": null},
+        {"path": "/home/dev/.cargo/bin/zoxide", "also_via": [], "state": "shadowed", "path_index": 2,
          "source": "cargo", "instance_id": "zoxide", "name": "zoxide", "version": "0.9.9"}
       ]
     }
