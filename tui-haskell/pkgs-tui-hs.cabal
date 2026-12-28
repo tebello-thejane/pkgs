@@ -1,0 +1,38 @@
+cabal-version:      3.0
+name:               pkgs-tui-hs
+version:            0.1.0
+synopsis:           Spike: a brick browser over the pkgs inventory
+build-type:         Simple
+
+common shared
+    default-language:   GHC2021
+    default-extensions: LambdaCase OverloadedStrings RecordWildCards
+    ghc-options:        -Wall -O1
+    build-depends:      base >=4.20 && <4.21, text, containers
+
+library
+    import:           shared
+    hs-source-dirs:   src
+    exposed-modules:  Pkgs.Model
+                      Pkgs.Logic
+                      Pkgs.Process
+                      Pkgs.App
+                      Pkgs.UI
+    build-depends:    aeson, bytestring, brick >=3.1 && <3.2, vty,
+                      microlens, process, directory, time, vector,
+                      base64-bytestring
+
+executable pkgs-tui-hs
+    import:           shared
+    hs-source-dirs:   app
+    main-is:          Main.hs
+    ghc-options:      -threaded -rtsopts "-with-rtsopts=-N2 -A8m"
+    build-depends:    pkgs-tui-hs, brick, vty, mtl, time, directory
+
+test-suite spec
+    import:           shared
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   test
+    main-is:          Spec.hs
+    ghc-options:      -threaded
+    build-depends:    pkgs-tui-hs, hspec, bytestring, brick, vty, time, vector
